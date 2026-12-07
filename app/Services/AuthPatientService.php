@@ -2,66 +2,62 @@
 
 namespace App\Services;
 
+use App\Models\Patient;
 use App\Models\User;
-use Exception;
-use App\Traits\ServiceResponse;
+use App\Traits\LogError;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Throwable;
 
 class AuthPatientService
 {
-    use ServiceResponse;
+    use LogError;
 
-    public function register(array $credentials)
+    public function register(array $credentials): Patient|false
     {
         try {
             DB::beginTransaction();
 
-            $credentials['password'] = Hash::make($credentials['password']);
-
             $userData = Arr::only($credentials, ['firstname', 'lastname', 'email', 'password']);
+            $userData['password'] = Hash::make($userData['password']);
             $userData['role'] = 'patient';
+
             $patientData = Arr::only($credentials, ['date_birth', 'address', 'phone', 'insurance_info']);
-
-            $user = User::create($userData);
-            if (blank($user)) {
-                DB::rollBack();
-                return self::theLog('register', 'AuthPatientService', new Exception("The patient profile is not created"));
-            }
-
-            $patient = $user->patient()->create($patientData);
-            if (blank($patient)) {
-                DB::rollBack();
-                return self::theLog('register', 'AuthPatientService', new Exception("The patient profile is not created"));
-            }
-
-            $user->load('patient');
+            
             DB::commit();
-            return $user;
-        } catch (Exception $e) {
-            return self::theLog('register', 'AuthPatientService', $e);
+            return User::create($userData)->patient()->create($patientData); // create if failed throw excepion
+        } catch (Throwable $e) {
+            DB::rollBack();
+            self::theLog('register', 'AuthPatientService', $e);
+            return false;
         }
     }
 
-    public function login(array $credentials)
+    public function login(array $credentials): Patient|false
     {
         try {
             if (! Auth::attempt($credentials)) {
-                return self::theLog('login', 'AuthPatientService', new Exception("Invalid credentials provided."));
+                return false;
             }
 
-            $patient = Auth::user();
-            if (blank($patient)) {
-                return self::theLog('login', 'AuthPatientService', new Exception("The user was not found"));
+            $user = Auth::user();
+            if (! $user || $user->role !== 'patient') {
+                Auth::logout();
+                return false;
             }
-            if ($patient->role !== 'patient') {
-                return self::theLog('login', 'AuthPatientService', new Exception("The user has an invalid role"));
+
+            $patient = $user->patient;
+            if (! $patient) {
+                Auth::logout();
+                return false;
             }
-            return $patient->load('patient');
-        } catch (Exception $e) {
-            return self::theLog('login', 'AuthPatientService', $e);
+
+            return $patient;
+        } catch (Throwable $e) {
+            self::theLog('login', 'AuthPatientService', $e);
+            return false;
         }
     }
 }

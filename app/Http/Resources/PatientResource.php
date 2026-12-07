@@ -15,7 +15,10 @@ class PatientResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'user' => new UserResource($this->whenLoaded('user')),
+            'id' => $this->patient_id,
+            'firstname' => $this->user->firstname,
+            'lastname' => $this->user->lastname,
+            'email' => $this->user->email,
             'appointments' => AppointmentResource::collection($this->whenLoaded('appointments')),
             'date_birth' => $this->date_birth->format('Y-m-d'),
             'address' => $this->address,

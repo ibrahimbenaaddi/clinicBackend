@@ -5,16 +5,18 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\StorePatientRequest;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\PatientResource;
 use App\Services\AuthPatientService;
 use App\Traits\ApiResponse;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AuthPatientController extends Controller
 {
 
-    use ApiResponse;
+    use ApiResponse, LogError;
 
     private AuthPatientService $service;
 
@@ -23,41 +25,44 @@ class AuthPatientController extends Controller
         $this->service = new AuthPatientService();
     }
 
-    public function register(StorePatientRequest $request)
+    public function register(StorePatientRequest $request): JsonResponse
     {
         try {
             $credentials = $request->validated();
             if (! $patient = $this->service->register($credentials)) {
-                return self::failled('register', 'AuthPatientController', 'register');
+                return self::failedRegister();
             }
             $token = $patient->createToken('patientToken', ['patient'])->plainTextToken;
-            return self::authSuccess(new UserResource($patient), $token, 'register');
-        } catch (Exception $e) {
-            return self::failled('register', 'AuthPatientController', 'register', $e);
+            return self::registered(new PatientResource($patient), $token);
+        } catch (Throwable $e) {
+            self::theLog('register', 'AuthPatientController', $e);
+            return self::failedRegister();
         }
     }
 
-    public function login(LoginRequest $request)
+    public function login(LoginRequest $request): JsonResponse
     {
         try {
             $credentials = $request->validated();
             if (! $patient = $this->service->login($credentials)) {
-                return self::failled('login', 'AuthPatientController', 'login');
+                return self::failedLogin();
             }
             $token = $patient->createToken('patientToken', ['patient'])->plainTextToken;
-            return self::authSuccess(new UserResource($patient), $token, 'login');
-        } catch (Exception $e) {
-            return self::failled('login', 'AuthPatientController', 'login', $e);
+            return self::logged(new PatientResource($patient), $token);
+        } catch (Throwable $e) {
+            self::theLog('login', 'AuthPatientController', $e);
+            return self::failedLogin();
         }
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         try {
             $request->user()->currentAccessToken()->delete();
-            return self::logoutSuccess();
-        } catch (Exception $e) {
-            return self::failled('logout', 'AuthPatientController', 'logout', $e);
+            return self::successLogout();
+        } catch (Throwable $e) {
+            self::theLog('logout', 'AuthPatientController', $e);
+            return self::failedLogout();
         }
     }
 }

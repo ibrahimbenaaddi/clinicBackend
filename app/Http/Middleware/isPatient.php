@@ -20,13 +20,13 @@ class isPatient extends Guard
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $this->__invoke($request);
-        if (!$user) {
+        $patient = $this->__invoke($request);
+        if (! $patient) {
             return self::unAuth();
         }
-        
-        if ($user->role  === 'patient' && $user->tokenCan('patient')) {
-            Auth::setUser($user);
+
+        if ($patient->user->role  === 'patient' && $patient->tokenCan('patient')) {
+            Auth::setUser($patient);
             return $next($request);
         }
 

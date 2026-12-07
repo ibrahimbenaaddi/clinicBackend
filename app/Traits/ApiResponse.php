@@ -3,21 +3,19 @@
 namespace App\Traits;
 
 use App\Constants\ApiMessages;
-use Exception;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Log;
 
 trait ApiResponse
 {
 
-    public static function readSuccess(JsonResource $resource)
+    public static function read(JsonResource $resource): JsonResponse
     {
         $response = [
             'status' => true,
-            'message' => ApiMessages::successMessages['read'],
-            'data' => $resource
+            'message' => ApiMessages::READ->success(),
+            'data' => $resource,
         ];
 
         if ($resource->resource instanceof Paginator) {
@@ -31,75 +29,101 @@ trait ApiResponse
         return response()->json($response, 200);
     }
 
-    public function createSuccess(JsonResource $resource)
+    public static function create(JsonResource $resource): JsonResponse
     {
         return response()->json([
             'status' => true,
-            'message' => ApiMessages::successMessages['create'],
-            'data' => $resource
-        ], 200);
+            'message' => ApiMessages::CREATE->success(),
+            'data' => $resource,
+        ], 201);
     }
 
-    public function updateSuccess(JsonResource $resource)
+    public static function update(JsonResource $resource): JsonResponse
     {
         return response()->json([
             'status' => true,
-            'message' => ApiMessages::successMessages['update'],
-            'data' => $resource
+            'message' => ApiMessages::UPDATE->success(),
+            'data' => $resource,
         ], 200);
     }
 
-    public function deleteSuccess()
+    public static function delete(): JsonResponse
     {
         return response()->json([
             'status' => true,
-            'message' => ApiMessages::successMessages['delete']
+            'message' => ApiMessages::DELETE->success(),
         ], 200);
     }
 
-    public static function failled(string $functionName, string $controllerName, string $action, ?Exception $error = null)
+    public static function failedRead(): JsonResponse
     {
-        Log::error('error in ' . $functionName . '@' . $controllerName);
-        if (! is_null($error)) {
-            Log::error('error is : ' . $error->getMessage());
-            if ($error instanceof AuthorizationException) {
-                return response()->json([
-                    'status' => false,
-                    'message' => ApiMessages::failledMessages['authorization']
-                ], 403);
-            }
-        }
         return response()->json([
             'status' => false,
-            'message' => ApiMessages::failledMessages[$action],
-        ], 404);
+            'message' => ApiMessages::READ->error(),
+        ], 500);
     }
 
-    public function authSuccess(JsonResource $user, string $token, string $action)
+    public static function logged(JsonResource $user, string $token): JsonResponse
     {
         return response()->json([
             'status' => true,
-            'message' => ApiMessages::successMessages[$action],
+            'message' => ApiMessages::LOGIN->success(),
             'data' => [
                 'user ' => $user,
-                'token' => $token
+                'token' => $token,
             ]
         ], 200);
     }
 
-    public function logoutSuccess()
+    public static function registered(JsonResource $user, string $token): JsonResponse
     {
         return response()->json([
             'status' => true,
-            'message' => ApiMessages::successMessages['logout']
+            'message' => ApiMessages::REGISTER->success(),
+            'data' => [
+                'user ' => $user,
+                'token' => $token,
+            ]
         ], 200);
     }
 
-    public function unAuth()
+    public static function failedRegister(): JsonResponse
     {
         return response()->json([
             'status' => false,
-            'message' => ApiMessages::failledMessages['auth']
+            'message' => ApiMessages::REGISTER->error(),
+        ], 500);
+    }
+
+    public static function failedLogin(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::LOGIN->error(),
+        ], 401);
+    }
+
+    public static function successLogout(): JsonResponse
+    {
+        return response()->json([
+            'status' => true,
+            'message' => ApiMessages::LOGOUT->success(),
+        ], 200);
+    }
+
+    public static function failedLogout(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::LOGOUT->error(),
+        ], 500);
+    }
+
+    public static function unAuth(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::AUTH->error(),
         ], 401);
     }
 }

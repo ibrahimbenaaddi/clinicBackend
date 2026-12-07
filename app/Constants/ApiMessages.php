@@ -2,27 +2,43 @@
 
 namespace App\Constants;
 
-class ApiMessages
+enum ApiMessages: string
 {
-    public const successMessages = [
-        'create' => 'Resource created successfully.',
-        'read'   => 'Resource retrieved successfully.',
-        'update' => 'Resource updated successfully.',
-        'delete' => 'Resource deleted successfully.',
-        'login'  => 'You have logged in successfully.',
-        'register'=> 'Your account has been created successfully.',
-        'logout' => 'You have been logged out successfully.',
-    ];
+    case CREATE = 'create';
+    case READ = 'read';
+    case UPDATE = 'update';
+    case DELETE = 'delete';
+    case LOGIN = 'login';
+    case REGISTER = 'register';
+    case LOGOUT = 'logout';
+    case AUTH = 'auth';
+    case AUTHORIZATION = 'authorization';
 
-    public const failledMessages = [
-        'create' => 'Failed to create resource.',
-        'read'   => 'Failed to retrieve resource.',
-        'update' => 'Failed to update resource.',
-        'delete' => 'Failed to delete resource.',
-        'login'  => 'The email or password you entered is incorrect.',
-        'register' => 'Registration could not be completed. Please try again.',
-        'logout' => 'Invalid or expired session token.',
-        'auth' => 'Unauthenticated.',
-        'authorization' => 'You are not allowed to perform this.'
-    ];
+    public function success(): string
+    {
+        return match ($this) {
+            self::CREATE => 'Resource created successfully.',
+            self::READ => 'Resource retrieved successfully.',
+            self::UPDATE => 'Resource updated successfully.',
+            self::DELETE => 'Resource deleted successfully.',
+            self::LOGIN => 'You have logged in successfully.',
+            self::REGISTER => 'Your account has been created successfully.',
+            self::LOGOUT => 'You have been logged out successfully.',
+        };
+    }
+
+    public function error(): string
+    {
+        return match ($this) {
+            self::CREATE => 'Failed to create resource.',
+            self::READ => 'Failed to retrieve resource.',
+            self::UPDATE => 'Failed to update resource.',
+            self::DELETE => 'Failed to delete resource.',
+            self::LOGIN => 'The email or password you entered is incorrect.',
+            self::LOGOUT => 'Failed to logout.',
+            self::REGISTER => 'Registration could not be completed. Please try again.',
+            self::AUTH => 'Unauthenticated.',
+            self::AUTHORIZATION => 'You are not allowed to perform this.',
+        };
+    }
 }
