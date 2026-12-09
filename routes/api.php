@@ -31,7 +31,7 @@ Route::prefix('v1')->group(function(){
         });
     
         Route::controller(AuthAdminController::class)->group(function () {
-            Route::prefix('admins')->group(function () {
+            Route::prefix('admin')->group(function () {
                 Route::post('/login', 'login');
             });
         });

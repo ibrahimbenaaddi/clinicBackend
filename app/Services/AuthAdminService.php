@@ -2,31 +2,32 @@
 
 namespace App\Services;
 
-use App\Traits\ServiceResponse;
+use App\Models\User;
+use App\Traits\LogError;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 
 class AuthAdminService
 {
-    use ServiceResponse;
+    use LogError;
     
-    public function login(array $credentials)
+    public function login(array $credentials): User|false
     {
         try {
-            if (! Auth::attempt($credentials)) {
-                return self::theLog('login', 'AuthAdminService', new Exception("Invalid credentials provided."));
+            if (! Auth::attempt($credentials)) { 
+                return false;
             }
 
             $admin = Auth::user();
-            if (blank($admin)) {
-                return self::theLog('login', 'AuthAdminService', new Exception("The user was not found"));
+            if (! $admin || $admin->role !== 'admin') {
+                Auth::logout();
+                return false;
             }
-            if ($admin->role !== 'admin') {
-                return self::theLog('login', 'AuthAdminService', new Exception("The user has an invalid role"));
-            }
+
             return $admin;
         } catch (Exception $e) {
-            return self::theLog('login', 'AuthAdminService', $e);
+            self::theLog('login', 'AuthAdminService', $e);
+            return false;
         }
     }
 }

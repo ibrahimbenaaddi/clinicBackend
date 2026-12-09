@@ -19,13 +19,13 @@ class isAdmin extends Guard
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $this->__invoke($request);
-        if (!$user) {
+        $admin = $this->__invoke($request);
+        if (!$admin) {
             return self::unAuth();
         }
-        
-        if ($user->role === 'admin' && $user->tokenCan('admin')) {
-            Auth::setUser($user);
+
+        if ($admin->role === 'admin' && $admin->tokenCan('admin')) {
+            Auth::setUser($admin);
             return $next($request);
         }
 

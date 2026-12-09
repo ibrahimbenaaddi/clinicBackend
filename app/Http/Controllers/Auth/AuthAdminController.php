@@ -7,12 +7,14 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Services\AuthAdminService;
 use App\Traits\ApiResponse;
-use Exception;
+use App\Traits\LogError;
+use Illuminate\Http\JsonResponse;
+use Throwable;
 use Illuminate\Http\Request;
 
 class AuthAdminController extends Controller
 {
-    use ApiResponse;
+    use ApiResponse, LogError;
     
     private AuthAdminService $service;
 
@@ -20,27 +22,29 @@ class AuthAdminController extends Controller
         $this->service = new AuthAdminService();
     }
 
-    public function login(LoginRequest $request)
+    public function login(LoginRequest $request): JsonResponse
     {
         try {
             $credentials = $request->validated();
             if (! $doctor = $this->service->login($credentials)) {
-                return self::failled('login', 'AuthAdminController', 'login');
+                return self::failedLogin();
             }
             $token = $doctor->createToken('adminToken', ['admin'])->plainTextToken;
-            return self::authSuccess(new UserResource($doctor), $token, 'login');
-        } catch (Exception $e) {
-            return self::failled('login', 'AuthAdminController', 'login', $e);
+            return self::logged(new UserResource($doctor), $token);
+        } catch (Throwable $e) {
+            self::theLog('login', 'AuthAdminController', $e);
+            return self::failedLogin();
         }
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         try {
             $request->user()->currentAccessToken()->delete();
-            return self::logoutSuccess();
-        } catch (Exception $e) {
-            return self::failled('logout', 'AuthAdminController', 'logout', $e);
+            return self::successLogout();
+        } catch (Throwable $e) {
+            self::theLog('logout', 'AuthAdminController', $e);
+            return self::failedLogout();
         }
     }
 }

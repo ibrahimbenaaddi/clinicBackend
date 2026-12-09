@@ -44,6 +44,7 @@ class AuthDoctorService
 
             $user = Auth::user();
             if (! $user || $user->role !== 'doctor') {
+                Auth::logout();
                 return false;
             }
 
