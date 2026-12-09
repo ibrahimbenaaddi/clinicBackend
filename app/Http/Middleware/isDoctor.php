@@ -19,13 +19,13 @@ class isDoctor extends Guard
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $this->__invoke($request);
-        if (!$user) {
+        $doctor = $this->__invoke($request);
+        if (!$doctor) {
             return self::unAuth();
         }
-        
-        if ($user->role === 'doctor' && $user->tokenCan('doctor')) {
-            Auth::setUser($user);
+
+        if ($doctor->user->role === 'doctor' && $doctor->tokenCan('doctor')) {
+            Auth::setUser($doctor);
             return $next($request);
         }
 

@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Doctor;
 use App\Models\User;
-use Exception;
-use App\Traits\ServiceResponse;
+use App\Traits\LogError;
+use Throwable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -12,57 +13,50 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthDoctorService
 {
-    use ServiceResponse;
+    use LogError;
 
-    public function register(array $credentials)
+    public function register(array $credentials): Doctor|false
     {
         try {
 
             DB::beginTransaction();
 
-            $credentials['password'] = Hash::make($credentials['password']);
-
             $userData = Arr::only($credentials, ['firstname', 'lastname', 'email', 'password']);
+            $userData['password'] = Hash::make($userData['password']);
             $userData['role'] = 'doctor';
+
             $doctorData = Arr::only($credentials, ['specialization', 'license_number', 'phone']);
 
-            $user = User::create($userData);
-            if (blank($user)) {
-                DB::rollBack();
-                return self::theLog('register', 'AuthDoctorService', new Exception("The doctor profile is not created"));
-            }
-
-            $doctor = $user->doctor()->create($doctorData);
-            if (blank($doctor)) {
-                DB::rollBack();
-                return self::theLog('register', 'AuthDoctorService', new Exception("The doctor profile is not created"));
-            }
-
-            $user->load('doctor');
             DB::commit();
-            return $user;
-        } catch (Exception $e) {
-            return self::theLog('register', 'AuthDoctorService', $e);
+            return User::create($userData)->doctor()->create($doctorData);
+        } catch (Throwable $e) {
+            self::theLog('register', 'AuthDoctorService', $e);
+            return false;
         }
     }
 
-    public function login(array $credentials)
+    public function login(array $credentials): Doctor|false
     {
         try {
             if (! Auth::attempt($credentials)) {
-                return self::theLog('login', 'AuthDoctorService', new Exception("Invalid credentials provided."));
+                return false;
             }
 
-            $doctor = Auth::user();
-            if (blank($doctor)) {
-                return self::theLog('login', 'AuthDoctorService', new Exception("The user was not found"));
+            $user = Auth::user();
+            if (! $user || $user->role !== 'doctor') {
+                return false;
             }
-            if ($doctor->role !== 'doctor') {
-                return self::theLog('login', 'AuthDoctorService', new Exception("The user has an invalid role"));
+
+            $doctor = $user->doctor;
+            if (! $doctor) {
+                Auth::logout();
+                return false;
             }
-            return $doctor->load('doctor');
-        } catch (Exception $e) {
-            return self::theLog('login', 'AuthDoctorService', $e);
+
+            return $doctor;
+        } catch (Throwable $e) {
+            self::theLog('login', 'AuthDoctorService', $e);
+            return false;
         }
     }
 }

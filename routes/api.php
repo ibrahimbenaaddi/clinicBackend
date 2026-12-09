@@ -77,7 +77,7 @@ Route::prefix('v1')->group(function(){
     
         Route::middleware('isDoctor')->group(function () {
     
-            Route::prefix('doctor')->group(function () {
+            Route::prefix('doctors')->group(function () {
                 Route::post('/logout', [AuthDoctorController::class, 'logout']);
                 Route::controller(DoctorController::class)->group(function () {
                     Route::get('/profile/{doctorId}', 'show')->where('doctorId', '[0-9]+');
