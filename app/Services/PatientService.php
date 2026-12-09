@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Models\Patient;
 use App\Models\User;
+use App\Traits\LogError;
 use App\Traits\Searchable;
-use App\Traits\ServiceResponse;
-use Exception;
+use Throwable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -14,12 +14,11 @@ use Illuminate\Support\Facades\Hash;
 
 class PatientService
 {
-    use ServiceResponse, Searchable;
+    use LogError, Searchable;
 
-    public function getAllPatients(Request $request)
+    public function getAllPatientsByAdmin(Request $request)
     {
         try {
-
             $query = Patient::query()->with('user');
             if ($request->filled('search')) {
                 $term = '%' . $request->query('search') . '%';
@@ -34,54 +33,69 @@ class PatientService
             }
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllPatients', 'PatientService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllPatientsByAdmin', 'PatientService', $e);
+            return false;
         }
     }
 
-    public function createPatient(array $credentials)
+    public function getAllPatientsByDoctor(Request $request, int $doctorId)
+    {
+        try {
+            $query = Patient::query()->with('user')->whereHas('appointments.doctor', function ($q) use ($doctorId) {
+                $q->where('doctor_id', '=', $doctorId);
+            });
+            if ($request->filled('search')) {
+                $term = '%' . $request->query('search') . '%';
+                $query->where(function ($q) use ($term) {
+                    $q->where('phone', 'like', $term)
+                        ->orWhere('insurance_info', 'like', $term)
+                        ->orWhereHas('user', function ($uq) use ($term) {
+                            $uq->where('firstname', 'like', $term)
+                                ->orWhere('lastname',  'like', $term);
+                        });
+                });
+            }
+            $page = self::limitThePages($query, $request);
+            return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
+        } catch (Throwable $e) {
+            self::theLog('getAllPatientsByDoctor', 'PatientService', $e);
+            return false;
+        }
+    }
+
+    public function createPatient(array $credentials): Patient|false
     {
         try {
             DB::beginTransaction();
 
-            $credentials['password'] = Hash::make($credentials['password']);
-
             $userData = Arr::only($credentials, ['firstname', 'lastname', 'email', 'password']);
+            $userData['password'] = Hash::make($userData['password']);
             $userData['role'] = 'patient';
+
             $patientData = Arr::only($credentials, ['date_birth', 'address', 'phone', 'insurance_info']);
 
-            $user = User::create($userData);
-            if (blank($user)) {
-                DB::rollBack();
-                return self::theLog('createPatient', 'PatientService', new Exception('The patient profile is not created'));
-            }
-
-            $patient = $user->patient()->create($patientData);
-            if (blank($patient)) {
-                DB::rollBack();
-                return self::theLog('createPatient', 'PatientService', new Exception('The patient profile is not created'));
-            }
-
-            $patient->load('user');
-
+            $patient = User::create($userData)->patient()->create($patientData); // one reason for using var $patient if some error through the creation , we can rollback
             DB::commit();
             return $patient;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('createPatient', 'PatientService', $e);
+            self::theLog('createPatient', 'PatientService', $e);
+            return false;
         }
     }
 
-    public function getPatient(int $patientId)
+    public function getPatient(int $patientId): Patient|false
     {
         try {
-            return Patient::with(['user', 'appointments.record.prescriptions', 'appointments.invoices'])->findOrFail($patientId);
-        } catch (Exception $e) {
-            return self::theLog('getPatient', 'PatientService', $e);
+            return Patient::with(['appointments.record.prescriptions', 'appointments.invoices', 'appointments.doctor'])->findOrFail($patientId);
+        } catch (Throwable $e) {
+            self::theLog('getPatient', 'PatientService', $e);
+            return false;
         }
     }
 
-    public function updatePatient(array $credentials, int $patientId)
+    public function updatePatient(array $credentials, int $patientId): Patient|false
     {
         try {
             DB::beginTransaction();
@@ -92,29 +106,27 @@ class PatientService
             $patientData = Arr::only($credentials, ['date_birth', 'address', 'phone', 'insurance_info']);
 
             if (!empty($userData)) {
-                $isUpdated = $patient->user()->update($userData);
-                if (!$isUpdated) {
+                if (! $patient->user()->update($userData)) {
                     DB::rollBack();
-                    return self::theLog('updatePatient', 'PatientService', new Exception('The patient profile is not updated'));
+                    return false;
                 }
             }
 
             if (!empty($patientData)) {
-                $isUpdated = $patient->update($patientData);
-                if (!$isUpdated) {
+                if (! $patient->update($patientData)) {
                     DB::rollBack();
-                    return self::theLog('updatePatient', 'PatientService', new Exception('The patient profile is not updated'));
+                    return false;
                 }
             }
 
             $patient->refresh();
-            $patient->load('user');
 
             DB::commit();
             return $patient;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('updatePatient', 'PatientService', $e);
+            self::theLog('updatePatient', 'PatientService', $e);
+            return false;
         }
     }
 
@@ -125,23 +137,21 @@ class PatientService
 
             $patient = Patient::with('user')->findOrFail($patientId);
 
-            $isDeleted = $patient->user()->delete();
-            if (!$isDeleted) {
+            if (! $patient->user()->delete()) {
                 DB::rollBack();
-                return self::theLog('deletePatient', 'PatientService', new Exception('The patient profile is not deleted'));
+                return false;
             }
-
-            $isDeleted = $patient->delete();
-            if (!$isDeleted) {
+            if (! $patient->delete()) {
                 DB::rollBack();
-                return self::theLog('deletePatient', 'PatientService', new Exception('The patient profile is not deleted'));
+                return false;
             }
-
+            
             DB::commit();
             return true;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('deletePatient', 'PatientService', $e);
+            self::theLog('deletePatient', 'PatientService', $e);
+            return false;
         }
     }
 }

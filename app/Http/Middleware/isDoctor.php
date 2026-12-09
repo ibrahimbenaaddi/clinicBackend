@@ -24,7 +24,7 @@ class isDoctor extends Guard
             return self::unAuth();
         }
 
-        if ($doctor->user->role === 'doctor' && $doctor->tokenCan('doctor')) {
+        if ($doctor->user?->role === 'doctor' && $doctor->tokenCan('doctor')) {
             Auth::setUser($doctor);
             return $next($request);
         }

@@ -26,8 +26,9 @@ class AuthPatientService
 
             $patientData = Arr::only($credentials, ['date_birth', 'address', 'phone', 'insurance_info']);
             
+            $patient = User::create($userData)->patient()->create($patientData); // one reason for using var $patient if some error through the creation , we can rollback
             DB::commit();
-            return User::create($userData)->patient()->create($patientData); // create if failed throw excepion
+            return $patient;
         } catch (Throwable $e) {
             DB::rollBack();
             self::theLog('register', 'AuthPatientService', $e);

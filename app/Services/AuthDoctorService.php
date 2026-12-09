@@ -27,8 +27,9 @@ class AuthDoctorService
 
             $doctorData = Arr::only($credentials, ['specialization', 'license_number', 'phone']);
 
+            $doctor = User::create($userData)->doctor()->create($doctorData);
             DB::commit();
-            return User::create($userData)->doctor()->create($doctorData);
+            return $doctor;
         } catch (Throwable $e) {
             self::theLog('register', 'AuthDoctorService', $e);
             return false;

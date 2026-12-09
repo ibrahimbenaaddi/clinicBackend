@@ -2,17 +2,32 @@
 
 namespace App\Policies;
 
+use App\Models\Appointment;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 
 class PatientPolicy
 {
     /**
      * Determine whether the user can view any models.
      */
-    public function index(User $user): bool
+    public function indexForAdmin(User $admin): bool
     {
-        return $user->role === 'admin' || $user->role === 'doctor';
+        return $admin->role === 'admin';
     }
+
+    public function show(User $user, int $patientId): bool
+    {
+        return $user->role === 'admin' || $user->patient_id === $patientId;
+    }
+
+    public function showForDoctor(User $doctor, int $patientId): bool
+    {
+        return Appointment::where('doctor_id', $doctor->doctor_id)
+            ->where('patient_id', $patientId)
+            ->exists();
+    }
+
     /**
      * Determine whether the user can create models.
      */
@@ -25,14 +40,14 @@ class PatientPolicy
      */
     public function update(User $user, int $patientId): bool
     {
-        return $user->role === 'admin' || $patientId === $user->user_id;
+        return $user->role === 'admin' || $user->patient_id === $patientId;
     }
 
     /**
      * Determine whether the user can delete the model.
      */
-    public function destroy(User $user): bool
+    public function destroy(User $user, int $patientId): bool
     {
-        return $user->role === 'admin';
+        return $user->role === 'admin' || $user->patient_id === $patientId;
     }
 }

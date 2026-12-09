@@ -38,7 +38,7 @@ trait ApiResponse
         ], 201);
     }
 
-    public static function update(JsonResource $resource): JsonResponse
+    public static function updateSuccess(JsonResource $resource): JsonResponse
     {
         return response()->json([
             'status' => true,
@@ -125,5 +125,29 @@ trait ApiResponse
             'status' => false,
             'message' => ApiMessages::AUTH->error(),
         ], 401);
+    }
+
+    public static function failedUpdate(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::UPDATE->error(),
+        ], 500);
+    }
+
+    public static function failedCreate(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::CREATE->error(),
+        ], 500);
+    }
+
+    public static function failedDelete(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::DELETE->error(),
+        ], 500);
     }
 }

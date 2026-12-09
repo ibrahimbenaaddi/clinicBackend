@@ -28,5 +28,6 @@ trait Searchable
             }
             return $currentPage;
         }
+        return 1;
     }
 }

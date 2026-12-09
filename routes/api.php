@@ -109,8 +109,8 @@ Route::prefix('v1')->group(function(){
                 });
                 Route::controller(PatientController::class)->group(function () {
                     Route::prefix('patients')->group(function () {
-                        Route::get('/', 'index');
-                        Route::get('/{patientId}', 'show')->where('patientId', '[0-9]+'); // contains all the history of The Patient
+                        Route::get('/', 'indexForDoctor');
+                        Route::get('/{patientId}', 'showForDoctor')->where('patientId', '[0-9]+'); // contains all the history of The Patient
                     });
                 });
                 Route::controller(InvoiceController::class)->group(function () {
@@ -147,7 +147,7 @@ Route::prefix('v1')->group(function(){
                 });
                 Route::controller(PatientController::class)->group(function () {
                     Route::prefix('patients')->group(function () {
-                        Route::get('/', 'index');
+                        Route::get('/', 'indexForAdmin');
                         Route::get('/{patientId}', 'show')->where('patientId', '[0-9]+');
                         Route::post('/', 'store');
                         Route::patch('/{patientId}', 'update')->where('patientId', '[0-9]+');
