@@ -18,7 +18,7 @@ class DoctorPolicy
      */
     public function update(User $user, int $doctorId): bool
     {
-        return $user->role === 'admin' || $doctorId === $user->user_id;
+        return $user->role === 'admin' || $doctorId === $user->doctor_id;
     }
 
     /**

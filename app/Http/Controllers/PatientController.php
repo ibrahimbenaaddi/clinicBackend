@@ -132,7 +132,7 @@ class PatientController extends Controller
      */
     public function destroy(int $patientId): JsonResponse
     {
-        $this->authorize('destroy', [Patient::class, $patientId]);
+        $this->authorize('destroy', Patient::class);
         try {
             self::validatorId($patientId, $this->primaryKey, $this->table);
             if (! $this->service->deletePatient($patientId)) {

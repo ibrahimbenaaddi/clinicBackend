@@ -10,13 +10,17 @@ use App\Models\Doctor;
 use App\Services\DoctorService;
 use App\Traits\ApiResponse;
 use App\Traits\Helper;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
+use Illuminate\Http\JsonResponse;
 
 class DoctorController extends Controller
 {
-    use ApiResponse, Helper;
+    use ApiResponse, Helper, LogError;
 
     private DoctorService $service;
+    private string $primaryKey = 'doctor_id';
+    private string $table = 'doctors';
 
     public function __construct()
     {
@@ -26,83 +30,88 @@ class DoctorController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(QueryParamRequest $request)
+    public function index(QueryParamRequest $request): JsonResponse
     {
         try {
             if (! $doctors = $this->service->getAllDoctors($request)) {
-                return self::failled('index', 'DoctorController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(DoctorResource::collection($doctors));
-        } catch (Exception $e) {
-            return self::failled('index', 'DoctorController', 'read', $e);
+            return self::read(DoctorResource::collection($doctors));
+        } catch (Throwable $e) {
+            self::theLog('index', 'DoctorController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreDoctorRequest $request)
+    public function store(StoreDoctorRequest $request): JsonResponse
     {
+        $this->authorize('store', Doctor::class);
         try {
-            $this->authorize('store', Doctor::class);
             $credentials = $request->validated();
             if (! $doctor = $this->service->createDoctor($credentials)) {
-                return self::failled('store', 'DoctorController', 'create');
+                return self::failedCreate();
             }
-            return self::createSuccess(new DoctorResource($doctor));
-        } catch (Exception $e) {
-            return self::failled('store', 'DoctorController', 'create', $e);
+            return self::create(new DoctorResource($doctor));
+        } catch (Throwable $e) {
+            self::theLog('store', 'DoctorController', $e);
+            return self::failedCreate();
         }
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(int $doctorId)
+    public function show(int $doctorId): JsonResponse
     {
         try {
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->primaryKey, $this->table);
             if (! $doctor = $this->service->getDoctor($doctorId)) {
-                return self::failled('show', 'DoctorController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(new DoctorResource($doctor));
-        } catch (Exception $e) {
-            return self::failled('show', 'DoctorController', 'read', $e);
+            return self::read(new DoctorResource($doctor));
+        } catch (Throwable $e) {
+            self::theLog('show', 'DoctorController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateDoctorRequest $request, int $doctorId)
+    public function update(UpdateDoctorRequest $request, int $doctorId): JsonResponse
     {
+        $this->authorize('update', [Doctor::class, $doctorId]);
         try {
-            $this->authorize('update', [Doctor::class, $doctorId]);
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $doctor = $this->service->updateDoctor($credentials, $doctorId)) {
-                return self::failled('update', 'DoctorController', 'update');
+                return self::failedUpdate();
             }
             return self::updateSuccess(new DoctorResource($doctor));
-        } catch (Exception $e) {
-            return self::failled('update', 'DoctorController', 'update', $e);
+        } catch (Throwable $e) {
+            self::theLog('update', 'DoctorController', $e);
+            return self::failedUpdate();
         }
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(int $doctorId)
+    public function destroy(int $doctorId): JsonResponse
     {
+        $this->authorize('destroy', Doctor::class);
         try {
-            $this->authorize('destroy', Doctor::class);
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->primaryKey, $this->table);
             if (! $this->service->deleteDoctor($doctorId)) {
-                return self::failled('destroy', 'DoctorController', 'delete');
+                return self::failedDelete();
             }
-            return self::deleteSuccess();
-        } catch (Exception $e) {
-            return self::failled('destroy', 'DoctorController', 'delete', $e);
+            return self::delete();
+        } catch (Throwable $e) {
+            self::theLog('destroy', 'DoctorController', $e);
+            return self::failedDelete();
         }
     }
 }

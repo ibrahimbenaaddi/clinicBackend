@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Models\Doctor;
 use App\Models\User;
 use App\Traits\Searchable;
-use App\Traits\ServiceResponse;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Hash;
 
 class DoctorService
 {
-    use ServiceResponse, Searchable;
+    use LogError, Searchable;
 
     private static array $validSpecializations = [
         'cardiology',
@@ -24,6 +24,7 @@ class DoctorService
         'orthopedics',
         'ophthalmology',
     ];
+
     public function getAllDoctors(Request $request)
     {
         try {
@@ -42,54 +43,44 @@ class DoctorService
             }
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllDoctors', 'DoctorService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllDoctors', 'DoctorService', $e);
+            return false;
         }
     }
 
-    public function createDoctor(array $credentials)
+    public function createDoctor(array $credentials): Doctor|false
     {
         try {
             DB::beginTransaction();
 
-            $credentials['password'] = Hash::make($credentials['password']);
-
             $userData = Arr::only($credentials, ['firstname', 'lastname', 'email', 'password']);
+            $userData['password'] = Hash::make($userData['password']);
             $userData['role'] = 'doctor';
+
             $doctorData = Arr::only($credentials, ['specialization', 'license_number', 'phone']);
-
-            $user = User::create($userData);
-            if (blank($user)) {
-                DB::rollBack();
-                return self::theLog('createDoctor', 'DoctorService', new Exception('The doctor profile is not created'));
-            }
-
-            $doctor = $user->doctor()->create($doctorData);
-            if (blank($doctor)) {
-                DB::rollBack();
-                return self::theLog('createDoctor', 'DoctorService', new Exception('The doctor profile is not created'));
-            }
-
-            $doctor->load('user');
+            $doctor = User::create($userData)->doctor()->create($doctorData);
 
             DB::commit();
             return $doctor;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('createDoctor', 'DoctorService', $e);
+            self::theLog('createDoctor', 'DoctorService', $e);
+            return false;
         }
     }
 
-    public function getDoctor(int $doctorId)
+    public function getDoctor(int $doctorId): Doctor|false
     {
         try {
             return Doctor::with('user')->findOrFail($doctorId);
-        } catch (Exception $e) {
-            return self::theLog('getDoctor', 'DoctorService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getDoctor', 'DoctorService', $e);
+            return false;
         }
     }
 
-    public function updateDoctor(array $credentials, int $doctorId)
+    public function updateDoctor(array $credentials, int $doctorId): Doctor|false
     {
         try {
             DB::beginTransaction();
@@ -100,29 +91,25 @@ class DoctorService
             $doctorData = Arr::only($credentials, ['specialization', 'license_number', 'phone']);
 
             if (!empty($userData)) {
-                $isUpdated = $doctor->user()->update($userData);
-                if (!$isUpdated) {
+                if (! $doctor->user()->update($userData)) {
                     DB::rollBack();
-                    return self::theLog('updateDoctor', 'DoctorService', new Exception('The doctor profile is not updated'));
+                    return false;
                 }
             }
-
             if (!empty($doctorData)) {
-                $isUpdated = $doctor->update($doctorData);
-                if (!$isUpdated) {
+                if (! $doctor->update($doctorData)) {
                     DB::rollBack();
-                    return self::theLog('updateDoctor', 'DoctorService', new Exception('The doctor profile is not updated'));
+                    return false;
                 }
             }
 
             $doctor->refresh();
-            $doctor->load('user');
-
             DB::commit();
             return $doctor;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('updateDoctor', 'DoctorService', $e);
+            self::theLog('updateDoctor', 'DoctorService', $e);
+            return false;
         }
     }
 
@@ -133,29 +120,27 @@ class DoctorService
 
             $doctor = Doctor::with('user')->findOrFail($doctorId);
 
-            $isDeleted = $doctor->appointmentSlots()->delete();
-            if (!$isDeleted) {
-                DB::rollBack();
-                return self::theLog('deleteDoctor', 'DoctorService', new Exception('The slots of the doctor is not deleted'));
+            if ($doctor->appointmentSlots()->exists()) {
+                if (! $doctor->appointmentSlots()->delete()) {
+                    DB::rollBack();
+                    return false;
+                }
             }
-
-            $isDeleted = $doctor->user()->delete();
-            if (!$isDeleted) {
+            if (! $doctor->user()->delete()) {
                 DB::rollBack();
-                return self::theLog('deleteDoctor', 'DoctorService', new Exception('The doctor profile is not deleted'));
+                return false;
             }
-
-            $isDeleted = $doctor->delete();
-            if (!$isDeleted) {
+            if (! $doctor->delete()) {
                 DB::rollBack();
-                return self::theLog('deleteDoctor', 'DoctorService', new Exception('The doctor profile is not deleted'));
+                return false;
             }
 
             DB::commit();
             return true;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('deleteDoctor', 'DoctorService', $e);
+            self::theLog('deleteDoctor', 'DoctorService', $e);
+            return false;
         }
     }
 }

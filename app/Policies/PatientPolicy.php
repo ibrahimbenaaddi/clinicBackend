@@ -46,8 +46,8 @@ class PatientPolicy
     /**
      * Determine whether the user can delete the model.
      */
-    public function destroy(User $user, int $patientId): bool
+    public function destroy(User $user): bool
     {
-        return $user->role === 'admin' || $user->patient_id === $patientId;
+        return $user->role === 'admin';
     }
 }
