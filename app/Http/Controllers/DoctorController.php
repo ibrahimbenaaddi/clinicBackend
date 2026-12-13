@@ -11,6 +11,7 @@ use App\Services\DoctorService;
 use App\Traits\ApiResponse;
 use App\Traits\Helper;
 use App\Traits\LogError;
+use Illuminate\Auth\Access\AuthorizationException;
 use Throwable;
 use Illuminate\Http\JsonResponse;
 
@@ -48,14 +49,17 @@ class DoctorController extends Controller
      */
     public function store(StoreDoctorRequest $request): JsonResponse
     {
-        $this->authorize('store', Doctor::class);
         try {
+            $this->authorize('store', Doctor::class);
             $credentials = $request->validated();
             if (! $doctor = $this->service->createDoctor($credentials)) {
                 return self::failedCreate();
             }
             return self::create(new DoctorResource($doctor));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('store', 'DoctorController', $e);
             return self::failedCreate();
         }
@@ -83,8 +87,8 @@ class DoctorController extends Controller
      */
     public function update(UpdateDoctorRequest $request, int $doctorId): JsonResponse
     {
-        $this->authorize('update', [Doctor::class, $doctorId]);
         try {
+            $this->authorize('update', [Doctor::class, $doctorId]);
             self::validatorId($doctorId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $doctor = $this->service->updateDoctor($credentials, $doctorId)) {
@@ -92,6 +96,9 @@ class DoctorController extends Controller
             }
             return self::updateSuccess(new DoctorResource($doctor));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('update', 'DoctorController', $e);
             return self::failedUpdate();
         }
@@ -102,14 +109,17 @@ class DoctorController extends Controller
      */
     public function destroy(int $doctorId): JsonResponse
     {
-        $this->authorize('destroy', Doctor::class);
         try {
+            $this->authorize('destroy', Doctor::class);
             self::validatorId($doctorId, $this->primaryKey, $this->table);
             if (! $this->service->deleteDoctor($doctorId)) {
                 return self::failedDelete();
             }
             return self::delete();
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('destroy', 'DoctorController', $e);
             return self::failedDelete();
         }

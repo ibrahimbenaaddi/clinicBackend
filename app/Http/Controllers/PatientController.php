@@ -11,6 +11,7 @@ use App\Services\PatientService;
 use App\Traits\ApiResponse;
 use App\Traits\Helper;
 use App\Traits\LogError;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Throwable;
 
@@ -32,13 +33,16 @@ class PatientController extends Controller
      */
     public function indexForAdmin(QueryParamRequest $request): JsonResponse
     {
-        $this->authorize('indexForAdmin', Patient::class);
         try {
+            $this->authorize('indexForAdmin', Patient::class);
             if (! $patients = $this->service->getAllPatientsByAdmin($request)) {
                 return self::failedRead();
             };
             return self::read(PatientResource::collection($patients));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('indexForAdmin', 'PatientController', $e);
             return self::failedRead();
         }
@@ -62,14 +66,17 @@ class PatientController extends Controller
      */
     public function store(StorePatientRequest $request): JsonResponse
     {
-        $this->authorize('store', Patient::class);
         try {
+            $this->authorize('store', Patient::class);
             $credentials = $request->validated();
             if (! $patient = $this->service->createPatient($credentials)) {
                 return self::failedCreate();
             }
             return self::create(new PatientResource($patient));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('store', 'PatientController', $e);
             return self::failedCreate();
         }
@@ -80,14 +87,17 @@ class PatientController extends Controller
      */
     public function show(int $patientId): JsonResponse
     {
-        $this->authorize('show', [Patient::class, $patientId]);
         try {
+            $this->authorize('show', [Patient::class, $patientId]);
             self::validatorId($patientId, $this->primaryKey, $this->table);
             if (! $patient = $this->service->getPatient($patientId)) {
                 return self::failedRead();
             };
             return self::read(new PatientResource($patient));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('show', 'PatientController', $e);
             return self::failedRead();
         }
@@ -95,14 +105,17 @@ class PatientController extends Controller
 
     public function showForDoctor(int $patientId): JsonResponse
     {
-        $this->authorize('showForDoctor', [Patient::class, $patientId]);
         try {
+            $this->authorize('showForDoctor', [Patient::class, $patientId]);
             self::validatorId($patientId, $this->primaryKey, $this->table);
             if (! $patient = $this->service->getPatient($patientId)) {
                 return self::failedRead();
             };
             return self::read(new PatientResource($patient));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('showForDoctor', 'PatientController', $e);
             return self::failedRead();
         }
@@ -113,8 +126,8 @@ class PatientController extends Controller
      */
     public function update(UpdatePatientRequest $request, int $patientId): JsonResponse
     {
-        $this->authorize('update', [Patient::class, $patientId]);
         try {
+            $this->authorize('update', [Patient::class, $patientId]);
             self::validatorId($patientId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $patient = $this->service->updatePatient($credentials, $patientId)) {
@@ -122,6 +135,9 @@ class PatientController extends Controller
             }
             return self::updateSuccess(new PatientResource($patient));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('update', 'PatientController', $e);
             return self::failedUpdate();
         }
@@ -132,14 +148,17 @@ class PatientController extends Controller
      */
     public function destroy(int $patientId): JsonResponse
     {
-        $this->authorize('destroy', Patient::class);
         try {
+            $this->authorize('destroy', Patient::class);
             self::validatorId($patientId, $this->primaryKey, $this->table);
             if (! $this->service->deletePatient($patientId)) {
                 return self::failedDelete();
             }
             return self::delete();
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('destroy', 'PatientController', $e);
             return self::failedDelete();
         }
