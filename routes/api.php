@@ -63,7 +63,7 @@ Route::prefix('v1')->group(function(){
                 });
                 Route::controller(InvoiceController::class)->group(function () {
                     Route::get('/{patientId}/invoices', 'getAllByPatient')->where('patientId', '[0-9]+');
-                    Route::get('/invoices/{invoiceId}', 'show')->where('invoiceId', '[0-9]+');
+                    Route::get('/invoices/{invoiceId}', 'showForPatient')->where('invoiceId', '[0-9]+');
                 });
                 Route::controller(DoctorController::class)->group(function () {
                     Route::prefix('doctors')->group(function () {
@@ -117,7 +117,7 @@ Route::prefix('v1')->group(function(){
                 Route::controller(InvoiceController::class)->group(function () {
                     Route::get('/{doctorId}/invoices', 'getAllByDoctor')->where('doctorId', '[0-9]+');
                     Route::prefix('invoices')->group(function () {
-                        Route::get('/{invoiceId}', 'show')->where('invoiceId', '[0-9]+');
+                        Route::get('/{invoiceId}', 'showForDoctor')->where('invoiceId', '[0-9]+');
                         Route::post('/', 'store');
                         Route::patch('/{invoiceId}', 'update')->where('invoiceId', '[0-9]+');
                     });

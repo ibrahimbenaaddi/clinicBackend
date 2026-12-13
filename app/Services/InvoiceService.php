@@ -4,15 +4,15 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Traits\Searchable;
-use App\Traits\ServiceResponse;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class InvoiceService
 {
-    use ServiceResponse, Searchable;
+    use LogError, Searchable;
     private static array $validMethodPayment = [
         'cash',
         'card',
@@ -35,88 +35,86 @@ class InvoiceService
             $query = $this->filter($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllInvoices', 'InvoiceService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllInvoices', 'InvoiceService', $e);
+            return false;
         }
     }
 
-    public function createInvoice(array $credentials)
+    public function createInvoice(array $credentials): Invoice|false
     {
         try {
             DB::beginTransaction();
 
             $invoice = Invoice::create($credentials);
-            if (blank($invoice)) {
-                DB::rollBack();
-                return self::theLog('createInvoice', 'InvoiceService', new Exception('The invoice is not created'));
-            }
+            $invoice->load(['appointment.doctor', 'appointment.patient']);
 
-            $invoice->load(['appointment.doctor.user', 'appointment.patient.user']);
             DB::commit();
             return $invoice;
-        } catch (Exception $e) {
-            return self::theLog('createInvoice', 'InvoiceService', $e);
+        } catch (Throwable $e) {
+            self::theLog('createInvoice', 'InvoiceService', $e);
+            return false;
         }
     }
 
-    public function getInvoice(int $invoiceId)
+    public function getInvoice(int $invoiceId): Invoice|false
     {
         try {
-            return Invoice::with(['appointment.doctor.user', 'appointment.patient.user'])->findOrFail($invoiceId);
-        } catch (Exception $e) {
-            return self::theLog('getInvoice', 'InvoiceService', $e);
+            return Invoice::with(['appointment.doctor', 'appointment.patient'])->findOrFail($invoiceId);
+        } catch (Throwable $e) {
+            self::theLog('getInvoice', 'InvoiceService', $e);
+            return false;
         }
     }
 
-    public function updateInvoice(array $credentials, int $invoiceId)
+    public function updateInvoice(array $credentials, int $invoiceId): Invoice|false
     {
         try {
             DB::beginTransaction();
 
-            $invoice = Invoice::with(['appointment.doctor.user', 'appointment.patient.user'])->findOrFail($invoiceId);
+            $invoice = Invoice::with(['appointment.doctor', 'appointment.patient'])->findOrFail($invoiceId);
 
-            $isUpdated = $invoice->update($credentials);
-            if (!$isUpdated) {
+            if (! $invoice->update($credentials)) {
                 DB::rollBack();
-                return self::theLog('updateInvoice', 'InvoiceService', new Exception('The invoice is not updated'));
+                return false;
             }
 
             $invoice->refresh();
-            $invoice->load(['appointment.doctor.user', 'appointment.patient.user']);
+            $invoice->load(['appointment.doctor', 'appointment.patient']);
 
             DB::commit();
             return $invoice;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('updateInvoice', 'InvoiceService', $e);
+            self::theLog('updateInvoice', 'InvoiceService', $e);
+            return false;
         }
     }
 
-    public function deleteInvoice(int $invoiceId)
+    public function deleteInvoice(int $invoiceId): bool
     {
         try {
             DB::beginTransaction();
 
-            $invoice = Invoice::with(['appointment.doctor.user', 'appointment.patient.user'])->findOrFail($invoiceId);
-
-            $isDeleted = $invoice->delete();
-            if (!$isDeleted) {
+            $invoice = Invoice::with(['appointment.doctor', 'appointment.patient'])->findOrFail($invoiceId);
+            if (! $invoice->delete()) {
                 DB::rollBack();
-                return self::theLog('deleteInvoice', 'InvoiceService', new Exception('The invoice is not deleted'));
+                return false;
             }
 
             DB::commit();
             return true;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('deleteInvoice', 'InvoiceService', $e);
+            self::theLog('deleteInvoice', 'InvoiceService', $e);
+            return false;
         }
     }
 
     public function getAllByPatient(Request $request, int $patientId)
     {
         try {
-            $query = Invoice::query()->with(['appointment.doctor.user', 'appointment.patient.user'])
+            $query = Invoice::query()->with(['appointment.doctor', 'appointment.patient'])
                 ->whereHas('appointment.patient', function ($q) use ($patientId) {
                     $q->where('patient_id', $patientId);
                 });
@@ -125,15 +123,16 @@ class InvoiceService
             $query = $this->filter($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByPatient', 'InvoiceService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByPatient', 'InvoiceService', $e);
+            return false;
         }
     }
 
     public function getAllByDoctor(Request $request, int $doctorId)
     {
         try {
-            $query = Invoice::query()->with(['appointment.doctor.user', 'appointment.patient.user'])
+            $query = Invoice::query()->with(['appointment.doctor', 'appointment.patient'])
                 ->whereHas('appointment.doctor', function ($q) use ($doctorId) {
                     $q->where('doctor_id', $doctorId);
                 });
@@ -142,8 +141,9 @@ class InvoiceService
             $query = $this->filter($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByDoctor', 'InvoiceService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByDoctor', 'InvoiceService', $e);
+            return false;
         }
     }
 

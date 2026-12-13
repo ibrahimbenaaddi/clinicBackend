@@ -10,14 +10,23 @@ use App\Models\Invoice;
 use App\Services\InvoiceService;
 use App\Traits\ApiResponse;
 use App\Traits\Helper;
-use Exception;
+use App\Traits\LogError;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\JsonResponse;
+use Throwable;
 
 class InvoiceController extends Controller
 {
 
-    use ApiResponse, Helper;
+    use ApiResponse, Helper, LogError;
 
     private InvoiceService $service;
+    private string $primaryKey = 'invoice_id';
+    private string $table = 'invoices';
+    private string $patient_primaryKey = 'patient_id';
+    private string $patient_table = 'patients';
+    private string $doctor_primaryKey = 'doctor_id';
+    private string $doctor_table = 'doctors';
 
     public function __construct()
     {
@@ -27,112 +36,165 @@ class InvoiceController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(QueryParamRequest $request)
+    public function index(QueryParamRequest $request): JsonResponse
     {
         try {
             $this->authorize('index', Invoice::class);
             if (! $invoices = $this->service->getAllInvoices($request)) {
-                return self::failled('index', 'InvoiceController', 'read');
+                return self::failedRead();
             }
-            return self::readSuccess(InvoiceResource::collection($invoices));
-        } catch (Exception $e) {
-            return self::failled('index', 'InvoiceController', 'read', $e);
+            return self::read(InvoiceResource::collection($invoices));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('index', 'InvoiceController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreInvoiceRequest $request)
+    public function store(StoreInvoiceRequest $request): JsonResponse
     {
         try {
-            $this->authorize('store', Invoice::class);
             $credentials = $request->validated();
             if (! $invoice = $this->service->createInvoice($credentials)) {
-                return self::failled('store', 'InvoiceController', 'create');
+                return self::failedCreate();
             }
-            return self::createSuccess(new InvoiceResource($invoice));
-        } catch (Exception $e) {
-            return self::failled('store', 'InvoiceController', 'create', $e);
+            return self::create(new InvoiceResource($invoice));
+        } catch (Throwable $e) {
+            self::theLog('store', 'InvoiceController', $e);
+            return self::failedCreate();
         }
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(int $invoiceId)
+    public function show(int $invoiceId): JsonResponse
     {
         try {
-            self::validatorId($invoiceId, 'invoice_id', 'invoices');
+            $this->authorize('show', Invoice::class);
+            self::validatorId($invoiceId, $this->primaryKey, $this->table);
             if (! $invoice = $this->service->getInvoice($invoiceId)) {
-                return self::failled('show', 'InvoiceController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(new InvoiceResource($invoice));
-        } catch (Exception $e) {
-            return self::failled('show', 'InvoiceController', 'read', $e);
+            return self::read(new InvoiceResource($invoice));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('show', 'InvoiceController', $e);
+            return self::failedRead();
+        }
+    }
+
+    public function showForPatient(int $invoiceId): JsonResponse
+    {
+        try {
+            $this->authorize('showForPatient', [Invoice::class, $invoiceId]);
+            self::validatorId($invoiceId, $this->primaryKey, $this->table);
+            if (! $invoice = $this->service->getInvoice($invoiceId)) {
+                return self::failedRead();
+            };
+            return self::read(new InvoiceResource($invoice));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('showForPatient', 'InvoiceController', $e);
+            return self::failedRead();
+        }
+    }
+
+    public function showForDoctor(int $invoiceId): JsonResponse
+    {
+        try {
+            $this->authorize('showForDoctor', [Invoice::class, $invoiceId]);
+            self::validatorId($invoiceId, $this->primaryKey, $this->table);
+            if (! $invoice = $this->service->getInvoice($invoiceId)) {
+                return self::failedRead();
+            };
+            return self::read(new InvoiceResource($invoice));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('showForDoctor', 'InvoiceController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateInvoiceRequest $request, int $invoiceId)
+    public function update(UpdateInvoiceRequest $request, int $invoiceId): JsonResponse
     {
         try {
-            $this->authorize('update', Invoice::class);
-            self::validatorId($invoiceId, 'invoice_id', 'invoices');
             $credentials = $request->validated();
             if (! $invoice = $this->service->updateInvoice($credentials, $invoiceId)) {
-                return self::failled('update', 'InvoiceController', 'update');
+                return self::failedUpdate();
             }
             return self::updateSuccess(new InvoiceResource($invoice));
-        } catch (Exception $e) {
-            return self::failled('update', 'InvoiceController', 'update', $e);
+        } catch (Throwable $e) {
+            self::theLog('update', 'InvoiceController', $e);
+            return self::failedUpdate();
         }
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(int $invoiceId)
+    public function destroy(int $invoiceId): JsonResponse
     {
         try {
             $this->authorize('destroy', Invoice::class);
-            self::validatorId($invoiceId, 'invoice_id', 'invoices');
+            self::validatorId($invoiceId, $this->primaryKey, $this->table);
             if (! $this->service->deleteInvoice($invoiceId)) {
-                return self::failled('destroy', 'InvoiceController', 'delete');
+                return self::failedDelete();
             }
-            return self::deleteSuccess();
-        } catch (Exception $e) {
-            return self::failled('destroy', 'InvoiceController', 'delete', $e);
+            return self::delete();
+        } catch (Throwable $e) {
+            self::theLog('destroy', 'InvoiceController', $e);
+            return self::failedDelete();
         }
     }
 
-    public function getAllByPatient(QueryParamRequest $request, int $patientId)
+    public function getAllByPatient(QueryParamRequest $request, int $patientId): JsonResponse
     {
         try {
             $this->authorize('getAllByPatient', [Invoice::class, $patientId]);
-            self::validatorId($patientId, 'patient_id', 'patients');
+            self::validatorId($patientId, $this->patient_primaryKey, $this->patient_table);
             if (! $invoices = $this->service->getAllByPatient($request, $patientId)) {
-                return self::failled('getAllByPatient', 'InvoiceController', 'read');
+                return self::failedRead();
             }
-            return self::readSuccess(InvoiceResource::collection($prescriptions));
-        } catch (Exception $e) {
-            return self::failled('getAllByPatient', 'InvoiceController', 'read', $e);
+            return self::read(InvoiceResource::collection($invoices));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('getAllByPatient', 'InvoiceController', $e);
+            return self::failedRead();
         }
     }
 
-    public function getAllByDoctor(QueryParamRequest $request, int $doctorId)
+    public function getAllByDoctor(QueryParamRequest $request, int $doctorId): JsonResponse
     {
         try {
             $this->authorize('getAllByDoctor', [Invoice::class, $doctorId]);
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->doctor_primaryKey, $this->doctor_table);
             if (! $invoices = $this->service->getAllByDoctor($request, $doctorId)) {
-                return self::failled('getAllByDoctor', 'InvoiceController', 'read');
+                return self::failedRead();
             }
-            return self::readSuccess(InvoiceResource::collection($prescriptions));
-        } catch (Exception $e) {
-            return self::failled('getAllByDoctor', 'InvoiceController', 'read', $e);
+            return self::read(InvoiceResource::collection($invoices));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('getAllByDoctor', 'InvoiceController', $e);
+            return self::failedRead();
         }
     }
 }

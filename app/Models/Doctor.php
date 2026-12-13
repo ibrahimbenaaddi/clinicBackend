@@ -20,7 +20,7 @@ class Doctor extends User
         return $this->belongsTo(User::class, 'doctor_id', 'user_id');
     }
 
-    public function appointment()
+    public function appointments()
     {
         return $this->hasMany(Appointment::class, 'doctor_id', 'doctor_id');
     }

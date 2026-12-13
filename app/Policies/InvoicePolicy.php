@@ -14,20 +14,9 @@ class InvoicePolicy
         return $user->role === 'admin';
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
-    public function store(User $user): bool
+    public function show(User $user): bool
     {
-        return $user->role === 'admin' || $user->role === 'doctor';
-    }
-
-    /**
-     * Determine whether the user can update the model.
-     */
-    public function update(User $user): bool
-    {
-        return $user->role === 'admin' || $user->role === 'doctor';
+        return $user->role === 'admin';
     }
 
     /**
@@ -38,13 +27,27 @@ class InvoicePolicy
         return $user->role === 'admin';
     }
 
-    public function getAllByPatient(User $user, int $patientId): bool
+    public function showForPatient(User $patient, int $invoiceId): bool
     {
-        return $user->user_id === $patientId;
+        return $patient->appointments()->whereHas('invoices', function ($q) use($invoiceId) {
+                $q->where('invoice_id', $invoiceId);
+        })->exists();
     }
 
-    public function getAllByDoctor(User $user, int $doctorId): bool
+    public function showForDoctor(User $doctor, int $invoiceId): bool
     {
-        return $user->user_id === $doctorId;
+        return $doctor->appointments()->whereHas('invoices', function ($q) use($invoiceId) {
+                $q->where('invoice_id', $invoiceId);
+        })->exists();
+    }
+
+    public function getAllByPatient(User $patient, int $patientId): bool
+    {
+        return $patient->patient_id === $patientId;
+    }
+
+    public function getAllByDoctor(User $doctor, int $doctorId): bool
+    {
+        return $doctor->doctor_id === $doctorId;
     }
 }
