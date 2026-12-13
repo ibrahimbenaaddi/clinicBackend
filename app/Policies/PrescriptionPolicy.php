@@ -14,37 +14,32 @@ class PrescriptionPolicy
         return $user->role === 'admin';
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
-    public function store(User $user): bool
+    public function show(User $user): bool
     {
-        return $user->role === 'admin' || $user->role === 'doctor';
+        return $user->role === 'admin';
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
-    public function update(User $user): bool
+    public function showForDoctor(User $doctor, int $prescriptionId): bool
     {
-        return $user->role === 'admin' || $user->role === 'doctor';
+        return $doctor->appointments()->whereHas('record.prescriptions', function ($q) use($prescriptionId){
+            $q->where('prescription_id', $prescriptionId);
+        })->exists();
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
-    public function destroy(User $user): bool
+    public function showForPatient(User $patient, int $prescriptionId): bool
     {
-        return $user->role === 'admin' || $user->role === 'doctor';
+        return $patient->appointments()->whereHas('record.prescriptions', function ($q) use($prescriptionId){
+            $q->where('prescription_id', $prescriptionId);
+        })->exists();
     }
 
-    public function getAllByDoctor(User $user, int $doctorId)
+    public function getAllByDoctor(User $doctor, int $doctorId)
     {
-        return $user->user_id === $doctorId;
+        return $doctor->doctor_id === $doctorId;
     }
 
-    public function getAllByPatient(User $user, int $patientId)
+    public function getAllByPatient(User $patient, int $patientId)
     {
-        return $user->user_id === $patientId;
+        return $patient->patient_id === $patientId;
     }
 }

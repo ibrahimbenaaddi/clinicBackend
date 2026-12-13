@@ -4,128 +4,130 @@ namespace App\Services;
 
 use App\Models\Prescription;
 use App\Traits\Searchable;
-use App\Traits\ServiceResponse;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PrescriptionService
 {
-    use ServiceResponse, Searchable;
+    use LogError, Searchable;
 
     public function getAllPrescription(Request $request)
     {
         try {
-            $query = Prescription::query()->with(['record.appointment.doctor.user', 'record.appointment.patient.user']);
+            $query = Prescription::query()->with(['record.appointment.doctor', 'record.appointment.patient']);
             $query = $this->search($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllPrescription', 'PrescriptionService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllPrescription', 'PrescriptionService', $e);
+            return false;
         }
     }
 
-    public function createPrescription(array $credentials)
+    public function createPrescription(array $credentials): Prescription|false
     {
         try {
             DB::beginTransaction();
 
             $prescription = Prescription::create($credentials);
-            if (blank($prescription)) {
-                DB::rollBack();
-                return self::theLog('createPrescription', 'PrescriptionService', new Exception('The prescription is not created'));
-            }
 
-            $prescription->load(['record.appointment.doctor.user', 'record.appointment.patient.user']);
+            $prescription->load(['record.appointment.doctor', 'record.appointment.patient']);
             DB::commit();
             return $prescription;
-        } catch (Exception $e) {
-            return self::theLog('createPrescription', 'PrescriptionService', $e);
+        } catch (Throwable $e) {
+            DB::rollBack();
+            self::theLog('createPrescription', 'PrescriptionService', $e);
+            return false;
         }
     }
 
-    public function getPrescription(int $prescriptionId)
+    public function getPrescription(int $prescriptionId): Prescription|false
     {
         try {
-            return Prescription::with(['record.appointment.doctor.user', 'record.appointment.patient.user'])->findOrFail($prescriptionId);
-        } catch (Exception $e) {
-            return self::theLog('getPrescription', 'PrescriptionService', $e);
+            return Prescription::with(['record.appointment.doctor', 'record.appointment.patient'])->findOrFail($prescriptionId);
+        } catch (Throwable $e) {
+            self::theLog('getPrescription', 'PrescriptionService', $e);
+            return false;
         }
     }
 
-    public function updatePrescription(array $credentials, int $prescriptionId)
+    public function updatePrescription(array $credentials, int $prescriptionId): Prescription|false
     {
         try {
             DB::beginTransaction();
 
             $prescription = Prescription::with('record')->findOrFail($prescriptionId);
 
-            $isUpdated = $prescription->update($credentials);
-            if (!$isUpdated) {
+            if (! $prescription->update($credentials)) {
                 DB::rollBack();
-                return self::theLog('updatePrescription', 'PrescriptionService', new Exception('The prescrioption is not updated'));
+                return false;
             }
 
             $prescription->refresh();
-            $prescription->load(['record.appointment.doctor.user', 'record.appointment.patient.user']);
+            $prescription->load(['record.appointment.doctor', 'record.appointment.patient']);
 
             DB::commit();
             return $prescription;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('updatePrescription', 'PrescriptionService', $e);
+            self::theLog('updatePrescription', 'PrescriptionService', $e);
+            return false;
         }
+
     }
 
-    public function deletePrescription(int $prescriptionId)
+    public function deletePrescription(int $prescriptionId): bool
     {
         try {
             DB::beginTransaction();
 
             $prescription = Prescription::with('record')->findOrFail($prescriptionId);
-
-            $isDeleted = $prescription->delete();
-            if (!$isDeleted) {
+            if (! $prescription->delete()) {
                 DB::rollBack();
-                return self::theLog('deletePrescription', 'PrescriptionService', new Exception('The prescription is not deleted'));
+                return false;
             }
 
             DB::commit();
             return true;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('deletePrescription', 'PrescriptionService', $e);
+            self::theLog('deletePrescription', 'PrescriptionService', $e);
+            return false;
         }
     }
 
     public function getAllByDoctor(Request $request, int $doctorId)
     {
         try {
-            $query = Prescription::query()->with(['record.appointment.doctor.user', 'record.appointment.patient.user'])
+            $query = Prescription::query()->with(['record.appointment.doctor', 'record.appointment.patient'])
                 ->whereHas('record.appointment.doctor', function ($uq) use ($doctorId) {
                     $uq->where('doctor_id', $doctorId);
                 });
             $query = $this->search($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByDoctor', 'PrescriptionService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByDoctor', 'PrescriptionService', $e);
+            return false;
         }
     }
 
     public function getAllByPatient(Request $request, int $patientId)
     {
         try {
-            $query = Prescription::query()->with(['record.appointment.doctor.user', 'record.appointment.patient.user'])
+            $query = Prescription::query()->with(['record.appointment.doctor', 'record.appointment.patient'])
                 ->whereHas('record.appointment.patient', function ($uq) use ($patientId) {
                     $uq->where('patient_id', $patientId);
                 });
             $query = $this->search($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByPatient', 'PrescriptionService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByPatient', 'PrescriptionService', $e);
+            return false;
         }
     }
 
