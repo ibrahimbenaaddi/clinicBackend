@@ -150,4 +150,12 @@ trait ApiResponse
             'message' => ApiMessages::DELETE->error(),
         ], 500);
     }
+
+    public static function unAuthorize(): JsonResponse
+    {
+        return response()->json([
+            'status' => false,
+            'message' => ApiMessages::AUTHORIZATION->error(),
+        ],403);
+    }
 }

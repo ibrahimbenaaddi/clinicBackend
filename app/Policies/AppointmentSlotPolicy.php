@@ -20,11 +20,20 @@ class AppointmentSlotPolicy
      */
     public function show(User $user, AppointmentSlot $slot): bool
     {
-        return $user->role === 'admin' || $slot->doctor_id === $user->user_id;
+        return $user->role === 'admin' || $slot->doctor_id === $user->doctor_id;
     }
 
-    public function getAllByDoctor(User $user, int $doctorId)
+    public function update(User $user, int $slotId): bool
     {
-        return $user->user_id === $doctorId;
+        return $user->role === 'admin' || $user->appointmentSlots()->where('slot_id', $slotId)->exists();
+    }
+
+    public function destroy(User $user, int $slotId): bool
+    {
+        return $user->role === 'admin' || $user->appointmentSlots()->where('slot_id', $slotId)->exists();
+    }
+    public function getAllByDoctor(User $doctor, int $doctorId)
+    {
+        return $doctor->doctor_id === $doctorId;
     }
 }

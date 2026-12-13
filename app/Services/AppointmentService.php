@@ -5,14 +5,14 @@ namespace App\Services;
 use App\Models\Appointment;
 use App\Models\AppointmentSlot;
 use App\Traits\Searchable;
-use App\Traits\ServiceResponse;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AppointmentService
 {
-    use ServiceResponse, Searchable;
+    use LogError, Searchable;
 
     private static array $validStatus = [
         'pending',
@@ -25,7 +25,7 @@ class AppointmentService
     public function getAllAppointments(Request $request)
     {
         try {
-            $query = Appointment::query()->with(['doctor.user', 'patient.user']);
+            $query = Appointment::query()->with(['doctor', 'patient']);
             $query = self::whereQuery($query, $request, 'status', self::$validStatus);
             if ($request->filled('search')) {
                 $term = '%' . $request->query('search') . '%';
@@ -42,94 +42,119 @@ class AppointmentService
             }
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllAppointments', 'AppointmentService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllAppointments', 'AppointmentService', $e);
+            return false;
         }
     }
 
-    public function createAppointment(array $credentials)
+    public function createAppointment(array $credentials): Appointment|false
     {
         try {
             DB::beginTransaction();
 
-            $slot = AppointmentSlot::with('doctor')->where('slot_id', $credentials['slot_id'])
-                ->lockForUpdate()
-                ->first();;
-
-            if (blank($slot) || $slot->status !== 'available' || $slot->doctor_id != $credentials['doctor_id']) {
+            $slot = AppointmentSlot::with('doctor')->lockForUpdate()->findOrFail($credentials['slot_id']);
+            if (! $this->check_slot_is_valid($slot, $credentials['doctor_id'])) {
                 DB::rollBack();
-                return self::theLog('createAppointment', 'AppointmentService', new Exception('The slot is invalid or no longer available, or belongs to another doctor.'));
+                return false;
+            }
+            if (! $credentials = $slot->max_patients_per_day($credentials)) {
+                DB::rollBack();
+                return false;
             }
 
-            $credentials['start_time'] = $slot->start_time;
-            $credentials['end_time'] = $slot->end_time;
             $appointment = Appointment::create($credentials);
-            if (blank($appointment)) {
+
+            if (! $this->updateBookedCount($slot)) {
                 DB::rollBack();
-                return self::theLog('createAppointment', 'AppointmentService', new Exception('The appointment is not created'));
+                return false;
             }
 
-            $this->updateBookedCount($slot, 'createAppointment');
-            $appointment->load(['doctor.user', 'patient.user']);
-
+            $appointment->load(['doctor', 'patient']);
             DB::commit();
             return $appointment;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('createAppointment', 'AppointmentService', $e);
+            self::theLog('createAppointment', 'AppointmentService', $e);
+            return false;
         }
     }
 
-    public function getAppointment(int $appointmentId)
+    public function getAppointment(int $appointmentId): Appointment|false
     {
         try {
-            return Appointment::with(['doctor.user', 'patient.user'])->findOrFail($appointmentId);
-        } catch (Exception $e) {
-            return self::theLog('getAppointment', 'AppointmentService', $e);
+            return Appointment::with(['doctor', 'patient', 'record', 'invoices'])->findOrFail($appointmentId);
+        } catch (Throwable $e) {
+            self::theLog('getAppointment', 'AppointmentService', $e);
+            return false;
         }
     }
 
-    public function updateAppointment(array $credentials, int $appointmentId)
+    public function updateAppointment(array $credentials, int $appointmentId): Appointment|false
     {
         try {
             DB::beginTransaction();
 
             $appointment = Appointment::with('appointmentSlot')->findOrFail($appointmentId);
-            $oldSlot = $appointment->appointmentSlot;
-            if (array_key_exists('slot_id', $credentials) && array_key_exists('doctor_id', $credentials)) {
-                if ($oldSlot->slot_id == $credentials['slot_id']) {
-                    unset($credentials['slot_id']);
-                } else {
-                    $newSlot = AppointmentSlot::with('doctor')->where('slot_id', $credentials['slot_id'])
-                        ->lockForUpdate()
-                        ->first();
-                    if (blank($newSlot) || $newSlot->status !== 'available' || $newSlot->doctor_id != $credentials['doctor_id']) {
-                        DB::rollBack();
-                        return self::theLog('updateAppointment', 'AppointmentService', new Exception('The slot is invalid or no longer available, or belongs to another doctor.'));
+            $oldSlot = AppointmentSlot::with('doctor')->lockForUpdate()->findOrFail($appointment->slot_id);
+            $isActive = $appointment->status !== 'cancelled';
+
+            if ($isActive) {
+                if (array_key_exists('status', $credentials)) {
+                    if ($credentials['status'] === 'cancelled') {
+                        if (! $this->makeSlotAvailable($oldSlot)) {
+                            DB::rollBack();
+                            return false;
+                        };
+                        if (! $appointment->update($credentials)) {
+                            DB::rollBack();
+                            return false;
+                        }
+                        $appointment->refresh();
+                        $appointment->load(['doctor', 'patient']);
+
+                        DB::commit();
+                        return $appointment;
                     }
-                    $credentials['start_time'] = $newSlot->start_time;
-                    $credentials['end_time'] = $newSlot->end_time;
-                    $this->makeSlotAvailable($oldSlot, 'updateAppointment');
-                    $this->updateBookedCount($newSlot, 'updateAppointment');
                 }
-            } else {
-                unset($credentials['slot_id']);
+
+                if (array_key_exists('slot_id', $credentials) && array_key_exists('doctor_id', $credentials)) {
+                    if ($oldSlot->slot_id !== $credentials['slot_id']) {
+                        $newSlot = AppointmentSlot::with('doctor')->lockForUpdate()->findOrFail($credentials['slot_id']);
+                        if (! $this->check_slot_is_valid($newSlot, $credentials['doctor_id'])) {
+                            DB::rollBack();
+                            return false;
+                        }
+                        $credentials['appointment_date'] = array_key_exists('appointment_date', $credentials) ? $credentials['appointment_date'] : $appointment->appointment_date;
+
+                        if (! $credentials = $newSlot->max_patients_per_day($credentials)) {
+                            DB::rollBack();
+                            return false;
+                        }
+                        if (! $this->makeSlotAvailable($oldSlot) || ! $this->updateBookedCount($newSlot)) {
+                            DB::rollBack();
+                            return false;
+                        };
+                    }
+                }
+
+                if (! $appointment->update($credentials)) {
+                    DB::rollBack();
+                    return false;
+                }
+
+                $appointment->refresh();
+                $appointment->load(['doctor', 'patient']);
+
+                DB::commit();
+                return $appointment;
             }
-
-            $isUpdated = $appointment->update($credentials);
-            if (!$isUpdated) {
-                DB::rollBack();
-                return self::theLog('updateAppointment', 'AppointmentService', new Exception('The Appointment is not updated'));
-            }
-
-            $appointment->refresh();
-            $appointment->load(['doctor.user', 'patient.user']);
-
-            DB::commit();
-            return $appointment;
-        } catch (Exception $e) {
             DB::rollBack();
-            return self::theLog('updateAppointment', 'AppointmentService', $e);
+            return false;
+        } catch (Throwable $e) {
+            DB::rollBack();
+            self::theLog('updateAppointment', 'AppointmentService', $e);
+            return false;
         }
     }
 
@@ -140,20 +165,25 @@ class AppointmentService
 
             $appointment = Appointment::with('appointmentSlot')->findOrFail($appointmentId);
 
-            if ($appointment->appointmentSlot) {
-                $this->makeSlotAvailable($appointment->appointmentSlot, 'deleteAppointment');
-            }
-            $isDeleted = $appointment->delete();
-            if (!$isDeleted) {
+            if (!$appointment->appointmentSlot) {
                 DB::rollBack();
-                return self::theLog('deleteAppointment', 'AppointmentService', new Exception('The Appointment is not deleted'));
+                return false;
+            }
+            if (!$this->makeSlotAvailable($appointment->appointmentSlot)) {
+                DB::rollBack();
+                return false;
+            };
+            if (!$appointment->delete()) {
+                DB::rollBack();
+                return false;
             }
 
             DB::commit();
             return true;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('deleteAppointment', 'AppointmentService', $e);
+            self::theLog('deleteAppointment', 'AppointmentService', $e);
+            return false;
         }
     }
 
@@ -161,16 +191,17 @@ class AppointmentService
     public function getAllByPatient(Request $request, int $patientId)
     {
         try {
-            $query = Appointment::query()->with(['doctor.user', 'patient.user'])->where('patient_id', $patientId);
+            $query = Appointment::query()->with(['doctor', 'patient'])->where('patient_id', $patientId);
             $query = self::whereQuery($query, $request, 'status', self::$validStatus);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByPatient', 'AppointmentService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByPatient', 'AppointmentService', $e);
+            return false;
         }
     }
 
-    public function cancelAppointment(int $patientId, int $appointmentId)
+    public function cancelAppointment(int $patientId, int $appointmentId): Appointment|false
     {
         try {
             DB::beginTransaction();
@@ -178,25 +209,28 @@ class AppointmentService
             $appointment = Appointment::with('appointmentSlot')->where('patient_id', $patientId)->findOrFail($appointmentId);
 
             if ($appointment->status === 'cancelled') {
-                return self::theLog('cancelAppointment', 'AppointmentService', new Exception('The appointment is already cancelled'));
-            }
-            $isUpdated = $appointment->update([
-                'status' => 'cancelled'
-            ]);
-            if (!$isUpdated) {
-                DB::rollBack();
-                return self::theLog('cancelAppointment', 'AppointmentService', new Exception('The appointment is not updated'));
+                return false;
             }
 
-            $this->makeSlotAvailable($appointment->appointmentSlot, 'cancelAppointment');
+            if (! $appointment->update(['status' => 'cancelled'])) {
+                DB::rollBack();
+                return false;
+            }
+
+            if(! $this->makeSlotAvailable($appointment->appointmentSlot)){
+                DB::rollBack();
+                return false;
+            };
+
             $appointment->refresh();
-            $appointment->load(['doctor.user', 'patient.user']);
+            $appointment->load(['doctor', 'patient']);
 
             DB::commit();
             return $appointment;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('cancelAppointment', 'AppointmentService', $e);
+            self::theLog('cancelAppointment', 'AppointmentService', $e);
+            return false;
         }
     }
 
@@ -204,7 +238,7 @@ class AppointmentService
     public function getAllByDoctor(Request $request, int $doctorId)
     {
         try {
-            $query = Appointment::query()->with(['doctor.user', 'patient.user'])->where('doctor_id', $doctorId);
+            $query = Appointment::query()->with(['doctor', 'patient'])->where('doctor_id', $doctorId);
             $query = self::whereQuery($query, $request, 'status', self::$validStatus);
             if ($request->filled('search')) {
                 $term = '%' . $request->query('search') . '%';
@@ -217,60 +251,109 @@ class AppointmentService
             }
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByDoctor', 'AppointmentService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByDoctor', 'AppointmentService', $e);
+            return false;
         }
     }
 
-    public function updateStatus(int $doctorId, int $appointmentId, array $credentials)
+    public function getAppointmentForDoctor(int $doctorId, int $appointmentId): Appointment|false
+    {
+        try {
+            return Appointment::with(['doctor', 'patient', 'record', 'invoices'])
+                ->where('doctor_id', '=', $doctorId)
+                ->where('appointment_id', '=', $appointmentId)
+                ->firstOrFail();
+        } catch (Throwable $e) {
+            self::theLog('getAppointmentForDoctor', 'AppointmentService', $e);
+            return false;
+        }
+    }
+
+    public function updateStatusAppointment(int $doctorId, int $appointmentId, string $fnName, string $status): Appointment|false
     {
         try {
             DB::beginTransaction();
 
-            $appointment = Appointment::with('appointmentSlot')->where('doctor_id', $doctorId)->findOrFail($appointmentId);
-
-            if ($credentials['status'] && $credentials['status'] === 'cancelled') {
-                $this->makeSlotAvailable($appointment->appointmentSlot, 'updateStatus');
-            }
-            $isUpdated = $appointment->update($credentials);
-            if (!$isUpdated) {
+            if (! $appointment = $this->getAppointmentForDoctor($doctorId, $appointmentId)) {
                 DB::rollBack();
-                return self::theLog('updateStatus', 'AppointmentService', new Exception('The appointment status is not updated'));
+                return false;
+            };
+
+
+            if (! $appointment->update(['status' => $status])) {
+                DB::rollBack();
+                return false;
             }
 
             $appointment->refresh();
-            $appointment->load(['doctor.user', 'patient.user']);
+            $appointment->load(['doctor', 'patient']);
 
             DB::commit();
             return $appointment;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('updateStatus', 'AppointmentService', $e);
+            self::theLog($fnName, 'AppointmentService', $e);
+            return false;
         }
     }
 
-    private function makeSlotAvailable(AppointmentSlot $slot, string $functionName)
+    public function confirmeAppointment(int $doctorId, int $appointmentId): Appointment|false
     {
-        $isUpdated = $slot->update([
-            'booked_count' => $slot->booked_count == 0 ? 0 : $slot->booked_count - 1,
-            'status' => "available"
-        ]);
-
-        if (!$isUpdated) {
-            DB::rollBack();
-            return self::theLog($functionName, 'AppointmentService', new Exception('The slot is not updated'));
-        }
+        return $this->updateStatusAppointment($doctorId, $appointmentId, 'confirmeAppointment', 'confirmed');
     }
 
-    private function updateBookedCount(AppointmentSlot $slot, string $functionName)
+    public function noShowAppointment(int $doctorId, int $appointmentId): Appointment|false
     {
-        $isUpdated = $slot->update([
-            'booked_count' => $slot->booked_count + 1  ,
-        ]);
+        return $this->updateStatusAppointment($doctorId, $appointmentId, 'noShowAppointment', 'no_show');
+    }
 
-        if (!$isUpdated) {
-            DB::rollBack();
-            return self::theLog($functionName, 'AppointmentService', new Exception('The slot is not updated'));
+    public function completeAppointment(int $doctorId, int $appointmentId): Appointment|false
+    {
+        return $this->updateStatusAppointment($doctorId, $appointmentId, 'completeAppointment', 'completed');
+    }
+
+    private function makeSlotAvailable(AppointmentSlot $slot): bool
+    {
+        if ($slot->booked_count <= 0) {
+            return false;
         }
+        return $slot->update([
+            'booked_count' => $slot->booked_count - 1,
+        ]);
+    }
+
+    private function checkExpired(AppointmentSlot $slot): bool
+    {
+        if ($slot->isExpired()) {
+            $slot->update(['status' => 'blocked']);
+            return false;
+        }
+        return true;
+    }
+
+    private function updateBookedCount(AppointmentSlot $slot): bool
+    {
+        return $slot->update([
+            'booked_count' => $slot->booked_count + 1,
+        ]);
+    }
+
+    private function check_slot_is_valid(AppointmentSlot $slot, int $doctorId): bool
+    {
+        if (! $slot) {
+            return false;
+        }
+        if ($slot->status !== 'available') {
+            return false;
+        }
+        if (! $this->checkExpired($slot)) {
+            DB::commit();
+            return false;
+        }
+        if ($slot->doctor_id !== $doctorId) {
+            return false;
+        }
+        return true;
     }
 }

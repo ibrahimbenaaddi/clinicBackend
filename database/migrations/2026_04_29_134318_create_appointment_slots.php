@@ -16,8 +16,8 @@ return new class extends Migration
             $table->foreignId('doctor_id')->constrained('doctors', 'doctor_id')->cascadeOnDelete()->cascadeOnUpdate();
             $table->integer('booked_count')->default(0);
             $table->integer('max_patients');
-            $table->dateTime('start_time');
-            $table->dateTime('end_time');
+            $table->date('start_date'); // use date like 1999-01-15 for appointmentSlot and for appointment i use 8-12 60% / 13-16 40% booked_count
+            $table->date('end_date'); 
             $table->enum('status', [
                 'available',
                 'full',

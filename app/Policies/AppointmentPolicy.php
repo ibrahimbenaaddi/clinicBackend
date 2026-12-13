@@ -20,17 +20,9 @@ class AppointmentPolicy
      */
     public function show(User $user, Appointment $appointment): bool
     {
-        return $user->role === 'admin' || $appointment->doctor_id === $user->user_id || $appointment->patient_id === $user->user_id;
+        return $user->role === 'admin' || $appointment->patient_id === $user->patient_id;
     }
-
-    /**
-     * Determine whether the user can create models.
-     */
-    public function store(User $user): bool
-    {
-        return $user->role === 'patient' || $user->role === 'admin';
-    }
-
+    
     /**
      * Determine whether the user can update the model.
      */
@@ -47,23 +39,28 @@ class AppointmentPolicy
         return $user->role === 'admin';
     }
 
-    public function getAllByPatient(User $user, int $patientId): bool
+    public function getAllByPatient(User $patient, int $patientId): bool
     {
-        return $user->user_id === $patientId || $user->role === 'doctor';
+        return $patient->patient_id === $patientId;
     }
 
-    public function cancelAppointment(User $user, int $patientId): bool
+    public function cancelAppointment(User $patient, int $patientId): bool
     {
-        return $user->user_id === $patientId;
+        return $patient->patient_id === $patientId;
     }
 
-    public function getAllByDoctor(User $user, int $doctorId): bool
+    public function getAllByDoctor(User $doctor, int $doctorId): bool
     {
-        return $user->user_id === $doctorId;
+        return $doctor->doctor_id === $doctorId;
     }
 
-    public function updateStatus(User $user, int $doctorId): bool
+    public function updateStatusByDoctor(User $doctor, int $doctorId): bool
     {
-        return $user->user_id === $doctorId;
+        return $doctor->doctor_id === $doctorId;
+    }
+
+    public function showForDoctor(User $doctor, int $doctorId): bool
+    {
+        return $doctor->doctor_id === $doctorId;
     }
 }

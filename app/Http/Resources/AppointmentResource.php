@@ -19,9 +19,10 @@ class AppointmentResource extends JsonResource
             'patient' => new PatientResource($this->whenLoaded('patient')),
             'doctor' => new DoctorResource($this->whenLoaded('doctor')),
             'record' => new MedicalRecordResource($this->whenLoaded('record')),
-            'invoices' => InvoiceResource::collection($this->whenLoaded('invoices')),
-            'start_time' => $this->start_time->format('Y-m-d H:i:s'),
-            'end_time' => $this->end_time->format('Y-m-d H:i:s'),
+            'invoices' => InvoiceResource::collection($this->whenLoaded('invoices')) ,
+            'start_time' => $this->start_time->format('H:i:s'),
+            'end_time' => $this->end_time->format('H:i:s'),
+            'appointment_date' => $this->appointment_date->format('Y-m-d'),
             'status' => $this->status ?? 'pending',
             'reason_for_visit' => $this->reason_for_visit,
         ];

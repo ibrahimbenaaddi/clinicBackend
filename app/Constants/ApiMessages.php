@@ -12,6 +12,7 @@ enum ApiMessages: string
     case REGISTER = 'register';
     case LOGOUT = 'logout';
     case AUTH = 'auth';
+    case AUTHORIZATION = 'authorization';
 
     public function success(): string
     {
@@ -37,6 +38,7 @@ enum ApiMessages: string
             self::LOGOUT => 'Failed to logout.',
             self::REGISTER => 'Registration could not be completed. Please try again.',
             self::AUTH => 'Unauthenticated.',
+            self::AUTHORIZATION => 'You are not allowed to perform this.',
         };
     }
 }

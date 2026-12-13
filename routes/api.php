@@ -85,9 +85,10 @@ Route::prefix('v1')->group(function(){
                 });
                 Route::controller(AppointmentController::class)->group(function () {
                     Route::get('/{doctorId}/appointments', 'getAllByDoctor')->where('doctorId', '[0-9]+');
-                    Route::get('/appointments/{appointmentId}', 'show')->where('appointmentId', '[0-9]+');
-                    Route::patch('/{doctorId}/appointments/{appointmentId}/status', 'updateStatus')->where(['doctorId' => '[0-9]+', 'appointmentId' => '[0-9]+']);
-                    Route::get('/patients/{patientId}/appointments', 'getAllByPatient')->where('patientId', '[0-9]+');
+                    Route::get('/{doctorId}/appointments/{appointmentId}', 'showForDoctor')->where(['appointmentId' => '[0-9]+', 'doctorId' => '[0-9]+']);
+                    Route::patch('/{doctorId}/appointments/{appointmentId}/confirme', 'confirmeAppointment')->where(['doctorId' => '[0-9]+', 'appointmentId' => '[0-9]+']);
+                    Route::patch('/{doctorId}/appointments/{appointmentId}/noshow', 'noShowAppointment')->where(['doctorId' => '[0-9]+', 'appointmentId' => '[0-9]+']);
+                    Route::patch('/{doctorId}/appointments/{appointmentId}/complete', 'completeAppointment')->where(['doctorId' => '[0-9]+', 'appointmentId' => '[0-9]+']);
                 });
                 Route::controller(MedicalRecordController::class)->group(function () {
                     Route::get('/{doctorId}/records', 'getAllByDoctor')->where('doctorId', '[0-9]+');

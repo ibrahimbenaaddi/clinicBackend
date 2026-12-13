@@ -19,6 +19,7 @@ class Appointment extends Model
         'slot_id',
         'start_time',
         'end_time',
+        'appointment_date',
         'status',
         'reason_for_visit',
     ];
@@ -26,8 +27,9 @@ class Appointment extends Model
     protected function casts(): array
     {
         return [
-            'start_time' => 'datetime',
-            'end_time' => 'datetime'
+            'start_time' => 'datetime:H:i:s',
+            'end_time' => 'datetime:H:i:s',
+            'appointment_date' => 'date:Y-m-d',
         ];
     }
 

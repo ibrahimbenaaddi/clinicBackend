@@ -17,8 +17,8 @@ class AppointmentSlotResource extends JsonResource
         return [
             'id' => $this->slot_id,
             'doctor' => new DoctorResource($this->whenLoaded('doctor')),
-            'start_time' => $this->start_time->format('Y-m-d H:i:s'),
-            'end_time' => $this->end_time->format('Y-m-d H:i:s'),
+            'start_date' => $this->start_date->format('Y-m-d'),
+            'end_date' => $this->end_date->format('Y-m-d'),
             'status' => $this->status ?? 'available',
             'max_patients' => $this->max_patients,
             'booked_count' => $this->booked_count ?? 0,

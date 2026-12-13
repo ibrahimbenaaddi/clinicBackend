@@ -10,14 +10,21 @@ use App\Models\AppointmentSlot;
 use App\Services\AppointmentSlotService;
 use App\Traits\ApiResponse;
 use App\Traits\Helper;
-use Exception;
+use App\Traits\LogError;
+use Illuminate\Auth\Access\AuthorizationException;
+use Throwable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class AppointmentSlotController extends Controller
 {
-    use ApiResponse, Helper;
+    use ApiResponse, Helper, LogError;
 
     private AppointmentSlotService $service;
+    private string $primaryKey = 'slot_id';
+    private string $table = 'appointment_slots';
+    private string $doctor_primaryKey = 'doctor_id';
+    private string $doctor_table = 'doctors';
 
     public function __construct()
     {
@@ -26,109 +33,133 @@ class AppointmentSlotController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(QueryParamRequest $request)
+    public function index(QueryParamRequest $request): JsonResponse
     {
         try {
             $this->authorize('index', AppointmentSlot::class);
             if (! $slots = $this->service->getAllSlots($request)) {
-                return self::failled('index', 'AppointmentSlotController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(AppointmentSlotResource::collection($slots));
-        } catch (Exception $e) {
-            return self::failled('index', 'AppointmentSlotController', 'read', $e);
+            return self::read(AppointmentSlotResource::collection($slots));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('index', 'AppointmentSlotController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreAppointmentSlotRequest $request)
+    public function store(StoreAppointmentSlotRequest $request): JsonResponse
     {
         try {
             $credentials = $request->validated();
             if (! $slot = $this->service->createSlot($credentials)) {
-                return self::failled('store', 'AppointmentSlotController', 'create');
+                return self::failedCreate();
             }
-            return self::createSuccess(new AppointmentSlotResource($slot));
-        } catch (Exception $e) {
-            return self::failled('store', 'AppointmentSlotController', 'create', $e);
+            return self::create(new AppointmentSlotResource($slot));
+        } catch (Throwable $e) {
+            self::theLog('store', 'AppointmentSlotController', $e);
+            return self::failedCreate();
         }
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(int $slotId)
+    public function show(int $slotId): JsonResponse
     {
         try {
-            self::validatorId($slotId, 'slot_id', 'appointment_slots');
+            self::validatorId($slotId, $this->primaryKey, $this->table);
             if (! $slot = $this->service->getSlot($slotId)) {
-                return self::failled('show', 'AppointmentSlotController', 'read');
+                return self::failedRead();
             };
             $this->authorize('show', $slot);
-            return self::readSuccess(new AppointmentSlotResource($slot));
-        } catch (Exception $e) {
-            return self::failled('show', 'AppointmentSlotController', 'read', $e);
+            return self::read(new AppointmentSlotResource($slot));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('show', 'AppointmentSlotController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateAppointmentSlotRequest $request, int $slotId)
+    public function update(UpdateAppointmentSlotRequest $request, int $slotId): JsonResponse
     {
         try {
-            self::validatorId($slotId, 'slot_id', 'appointment_slots');
+            $this->authorize('update', [AppointmentSlot::class, $slotId]);
+            self::validatorId($slotId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $slot = $this->service->updateSlot($credentials, $slotId)) {
-                return self::failled('update', 'AppointmentSlotController', 'update');
+                return self::failedUpdate();
             }
             return self::updateSuccess(new AppointmentSlotResource($slot));
-        } catch (Exception $e) {
-            return self::failled('update', 'AppointmentSlotController', 'update', $e);
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('update', 'AppointmentSlotController', $e);
+            return self::failedUpdate();
         }
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(int $slotId)
+    public function destroy(int $slotId): JsonResponse
     {
         try {
-            self::validatorId($slotId, 'slot_id', 'appointment_slots');
+            $this->authorize('destroy', [AppointmentSlot::class, $slotId]);
+            self::validatorId($slotId, $this->primaryKey, $this->table);
             if (! $this->service->deleteSlot($slotId)) {
-                return self::failled('destroy', 'AppointmentSlotController', 'delete');
+                return self::failedDelete();
             }
-            return self::deleteSuccess();
-        } catch (Exception $e) {
-            return self::failled('destroy', 'AppointmentSlotController', 'delete', $e);
+            return self::delete();
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('destroy', 'AppointmentSlotController', $e);
+            return self::failedDelete();
         }
     }
 
-    public function availableByDoctor(QueryParamRequest $request, int $doctorId)
+    public function availableByDoctor(QueryParamRequest $request, int $doctorId): JsonResponse
     {
         try {
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->doctor_primaryKey, $this->doctor_table);
             if (! $slots = $this->service->availableByDoctor($request, $doctorId)) {
-                return self::failled('availableByDoctor', 'AppointmentSlotController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(new JsonResource($slots));
-        } catch (Exception $e) {
-            return self::failled('availableByDoctor', 'AppointmentSlotController', 'read', $e);
+            return self::read(new JsonResource($slots));
+        } catch (Throwable $e) {
+            self::theLog('availableByDoctor', 'AppointmentSlotController', $e);
+            return self::failedRead();
         }
     }
 
-    public function getAllByDoctor(QueryParamRequest $request, int $doctorId)
+    public function getAllByDoctor(QueryParamRequest $request, int $doctorId): JsonResponse
     {
         try {
             $this->authorize('getAllByDoctor', [AppointmentSlot::class, $doctorId]);
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->doctor_primaryKey, $this->doctor_table);
             if (! $slots = $this->service->getAllByDoctor($request, $doctorId)) {
-                return self::failled('getAllByDoctor', 'AppointmentSlotController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(AppointmentSlotResource::collection($slots));
-        } catch (Exception $e) {
-            return self::failled('getAllByDoctor', 'AppointmentSlotController', 'read', $e);
+            return self::read(AppointmentSlotResource::collection($slots));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('getAllByDoctor', 'AppointmentSlotController', $e);
+            return self::failedRead();
         }
     }
 }

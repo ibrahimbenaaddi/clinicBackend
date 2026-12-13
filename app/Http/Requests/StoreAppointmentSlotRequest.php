@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AppointmentSlot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreAppointmentSlotRequest extends FormRequest
 {
@@ -22,11 +24,22 @@ class StoreAppointmentSlotRequest extends FormRequest
      */
     public function rules(): array
     {
+        $lastSlotDate = AppointmentSlot::where('doctor_id', $this->doctor_id)->latest('end_date')->first()?->end_date ?? today();
+
         return [
             'doctor_id' => 'required|integer|exists:doctors,doctor_id',
-            'start_time' => 'required|date|after_or_equal:today|date_format:Y-m-d H:i:s',
-            'end_time' => 'required|date|after:start_time|date_format:Y-m-d H:i:s',
-            'max_patients' => 'required|integer|min:10',
+            'start_date' => [
+                'required',
+                'date',
+                'after_or_equal:' . $lastSlotDate,
+                'date_format:Y-m-d',
+            ],
+            'end_date' => [
+                'required',
+                'date',
+                'after_or_equal:start_date',
+                'date_format:Y-m-d',
+            ]
         ];
     }
 }

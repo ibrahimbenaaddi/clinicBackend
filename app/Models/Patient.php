@@ -19,7 +19,7 @@ class Patient extends User
     protected function casts(): array
     {
         return [
-            'date_birth' => 'date'
+            'date_birth' => 'date:Y-m-d',
         ];
     }
 
