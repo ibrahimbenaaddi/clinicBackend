@@ -13,35 +13,14 @@ class MedicalRecordPolicy
     {
         return $user->role === 'admin';
     }
-    /**
-     * Determine whether the user can create models.
-     */
-    public function store(User $user): bool
+
+    public function getAllByDoctor(User $doctor, int $doctorId)
     {
-        return $user->role === 'admin' || $user->role === 'doctor';
-    }
-    /**
-     * Determine whether the user can update the model.
-     */
-    public function update(User $user): bool
-    {
-        return $user->role === 'admin' || $user->role === 'doctor';
-    }
-    /**
-     * Determine whether the user can delete the model.
-     */
-    public function destroy(User $user): bool
-    {
-        return $user->role === 'admin' || $user->role === 'doctor';
+        return $doctor->doctor_id === $doctorId;
     }
 
-    public function getAllByDoctor(User $user, int $doctorId)
+    public function getAllByPatient(User $patient, int $patientId)
     {
-        return $user->user_id === $doctorId;
-    }
-
-    public function getAllByPatient(User $user, int $patientId)
-    {
-        return $user->user_id === $patientId;
+        return $patient->patient_id === $patientId;
     }
 }

@@ -10,13 +10,22 @@ use App\Models\MedicalRecord;
 use App\services\MedicalRecordService;
 use App\Traits\ApiResponse;
 use App\Traits\Helper;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\JsonResponse;
 
 class MedicalRecordController extends Controller
 {
-    use ApiResponse, Helper;
+    use ApiResponse, Helper, LogError;
 
     private MedicalRecordService $service;
+    private string $primaryKey = 'record_id';
+    private string $table = 'medical_records';
+    private string $patient_primaryKey = 'patient_id';
+    private string $patient_table = 'patients';
+    private string $doctor_primaryKey = 'doctor_id';
+    private string $doctor_table = 'doctors';
 
     public function __construct()
     {
@@ -26,112 +35,125 @@ class MedicalRecordController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(QueryParamRequest $request)
+    public function index(QueryParamRequest $request): JsonResponse
     {
         try {
             $this->authorize('index', MedicalRecord::class);
             if (! $records = $this->service->getAllMedicalRecords($request)) {
-                return self::failled('index', 'MedicalRecordController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(MedicalRecordResource::collection($records));
-        } catch (Exception $e) {
-            return self::failled('index', 'MedicalRecordController', 'read', $e);
+            return self::read(MedicalRecordResource::collection($records));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('index', 'MedicalRecordController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreMedicalRecordRequest $request)
+    public function store(StoreMedicalRecordRequest $request): JsonResponse
     {
         try {
-            $this->authorize('store', MedicalRecord::class);
             $credentials = $request->validated();
             if (! $record = $this->service->createMedicalRecord($credentials)) {
-                return self::failled('store', 'MedicalRecordController', 'create');
+                return self::failedCreate();
             }
-            return self::createSuccess(new MedicalRecordResource($record));
-        } catch (Exception $e) {
-            return self::failled('store', 'MedicalRecordController', 'create', $e);
+            return self::create(new MedicalRecordResource($record));
+        } catch (Throwable $e) {
+            self::theLog('store', 'MedicalRecordController', $e);
+            return self::failedCreate();
         }
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(int $recordId)
+    public function show(int $recordId): JsonResponse
     {
         try {
-            self::validatorId($recordId, 'record_id', 'medical_records');
+            self::validatorId($recordId, $this->primaryKey, $this->table);
             if (! $record = $this->service->getMedicalRecord($recordId)) {
-                return self::failled('show', 'MedicalRecordController', 'read');
+                return self::failedRead();
             };
-            return self::readSuccess(new MedicalRecordResource($record));
-        } catch (Exception $e) {
-            return self::failled('show', 'MedicalRecordController', 'read', $e);
+            return self::read(new MedicalRecordResource($record));
+        } catch (Throwable $e) {
+            self::theLog('show', 'MedicalRecordController', $e);
+            return self::failedRead();
         }
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateMedicalRecordRequest $request, int $recordId)
+    public function update(UpdateMedicalRecordRequest $request, int $recordId): JsonResponse
     {
         try {
-            $this->authorize('update', MedicalRecord::class);
-            self::validatorId($recordId, 'record_id', 'medical_records');
+            self::validatorId($recordId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $record = $this->service->updateMedicalRecord($credentials, $recordId)) {
-                return self::failled('update', 'MedicalRecordController', 'update');
+                return self::failedUpdate();
             }
             return self::updateSuccess(new MedicalRecordResource($record));
-        } catch (Exception $e) {
-            return self::failled('update', 'MedicalRecordController', 'update', $e);
+        } catch (Throwable $e) {
+            self::theLog('update', 'MedicalRecordController', $e);
+            return self::failedUpdate();
         }
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(int $recordId)
+    public function destroy(int $recordId): JsonResponse
     {
         try {
-            $this->authorize('destroy', MedicalRecord::class);
-            self::validatorId($recordId, 'record_id', 'medical_records');
+            self::validatorId($recordId, $this->primaryKey, $this->table);
             if (! $this->service->deleteMedicalRecord($recordId)) {
-                return self::failled('destroy', 'MedicalRecordController', 'delete');
+                return self::failedDelete();
             }
-            return self::deleteSuccess();
-        } catch (Exception $e) {
-            return self::failled('destroy', 'MedicalRecordController', 'delete', $e);
+            return self::delete();
+        } catch (Throwable $e) {
+            self::theLog('destroy', 'MedicalRecordController', $e);
+            return self::failedDelete();
         }
     }
 
-    public function getAllByDoctor(QueryParamRequest $request, int $doctorId)
+    public function getAllByDoctor(QueryParamRequest $request, int $doctorId): JsonResponse
     {
         try {
             $this->authorize('getAllByDoctor', [MedicalRecord::class, $doctorId]);
-            self::validatorId($doctorId, 'doctor_id', 'doctors');
+            self::validatorId($doctorId, $this->doctor_primaryKey, $this->doctor_table);
             if (! $records = $this->service->getAllByDoctor($request, $doctorId)) {
-                return self::failled('getAllByDoctor', 'MedicalRecordController', 'read');
+                return self::failedRead();
             }
-            return self::readSuccess(MedicalRecordResource::collection($records));
-        } catch (Exception $e) {
-            return self::failled('getAllByDoctor', 'MedicalRecordController', 'read', $e);
+            return self::read(MedicalRecordResource::collection($records));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('getAllByDoctor', 'MedicalRecordController', $e);
+            return self::failedRead();
         }
     }
 
-    public function getAllByPatient(QueryParamRequest $request, int $patientId)
+    public function getAllByPatient(QueryParamRequest $request, int $patientId): JsonResponse
     {
         try {
             $this->authorize('getAllByPatient', [MedicalRecord::class, $patientId]);
-            self::validatorId($patientId, 'patient_id', 'patients');
+            self::validatorId($patientId, $this->patient_primaryKey, $this->patient_table);
             if (! $records = $this->service->getAllByPatient($request, $patientId)) {
-                return self::failled('getAllByPatient', 'MedicalRecordController', 'read');
+                return self::failedRead();
             }
-            return self::readSuccess(MedicalRecordResource::collection($records));
-        } catch (Exception $e) {
-            return self::failled('getAllByPatient', 'MedicalRecordController', 'read', $e);
+            return self::read(MedicalRecordResource::collection($records));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('getAllByPatient', 'MedicalRecordController', $e);
+            return self::failedRead();
         }
     }
 }

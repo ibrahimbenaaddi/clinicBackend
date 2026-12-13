@@ -4,130 +4,129 @@ namespace App\services;
 
 use App\Models\MedicalRecord;
 use App\Traits\Searchable;
-use App\Traits\ServiceResponse;
-use Exception;
+use App\Traits\LogError;
+use Throwable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class MedicalRecordService
 {
-    use ServiceResponse, Searchable;
+    use LogError, Searchable;
 
     public function getAllMedicalRecords(Request $request)
     {
         try {
-            $query = MedicalRecord::query()->with(['appointment.doctor.user', 'appointment.patient.user']);
+            $query = MedicalRecord::query()->with(['appointment.doctor', 'appointment.patient']);
             $query = $this->search($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllMedicalRecords', 'MedicalRecordService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllMedicalRecords', 'MedicalRecordService', $e);
+            return false;
         }
     }
 
-    public function createMedicalRecord(array $credentials)
+    public function createMedicalRecord(array $credentials): MedicalRecord|false
     {
         try {
             DB::beginTransaction();
 
             $medicalRecord = MedicalRecord::create($credentials);
-            if (blank($medicalRecord)) {
-                DB::rollBack();
-                return self::theLog('createMedicalRecord', 'MedicalRecordService', new Exception('The medical recod is not created'));
-            }
-
-            $medicalRecord->load(['appointment.doctor.user', 'appointment.patient.user']);
-
+            $medicalRecord->load(['appointment.doctor', 'appointment.patient']);
             DB::commit();
             return $medicalRecord;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('createMedicalRecord', 'MedicalRecordService', $e);
+            self::theLog('createMedicalRecord', 'MedicalRecordService', $e);
+            return false;
         }
     }
 
-    public function getMedicalRecord(int $recordId)
+    public function getMedicalRecord(int $recordId): MedicalRecord|false
     {
         try {
-            return MedicalRecord::with(['appointment.doctor.user', 'appointment.patient.user'])->findOrFail($recordId);
-        } catch (Exception $e) {
-            return self::theLog('getMedicalRecord', 'MedicalRecordService', $e);
+            return MedicalRecord::with(['appointment.doctor', 'appointment.patient'])->findOrFail($recordId);
+        } catch (Throwable $e) {
+            self::theLog('getMedicalRecord', 'MedicalRecordService', $e);
+            return false;
         }
     }
 
-    public function updateMedicalRecord(array $credentials, int $recordId)
+    public function updateMedicalRecord(array $credentials, int $recordId): MedicalRecord|false
     {
         try {
             DB::beginTransaction();
 
             $record = MedicalRecord::with('appointment')->findOrFail($recordId);
 
-            $isUpdated = $record->update($credentials);
-            if (!$isUpdated) {
+            if (! $record->update($credentials)) {
                 DB::rollBack();
-                return self::theLog('updateMedicalRecord', 'MedicalRecordService', new Exception('The medical record is not updated'));
+                return false;
             }
 
             $record->refresh();
-            $record->load(['appointment.doctor.user', 'appointment.patient.user']);
+            $record->load(['appointment.doctor', 'appointment.patient']);
 
             DB::commit();
             return $record;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('updateMedicalRecord', 'MedicalRecordService', $e);
+            self::theLog('updateMedicalRecord', 'MedicalRecordService', $e);
+            return false;
         }
     }
 
-    public function deleteMedicalRecord(int $recordId)
+    public function deleteMedicalRecord(int $recordId): bool
     {
         try {
             DB::beginTransaction();
 
             $record = MedicalRecord::with('appointment')->findOrFail($recordId);
 
-            $isDeleted = $record->delete();
-            if (!$isDeleted) {
+            if (! $record->delete()) {
                 DB::rollBack();
-                return self::theLog('deleteMedicalRecord', 'MedicalRecordService', new Exception('The medical record is not deleted'));
+                return false;
             }
 
             DB::commit();
             return true;
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             DB::rollBack();
-            return self::theLog('deleteMedicalRecord', 'MedicalRecordService', $e);
+            self::theLog('deleteMedicalRecord', 'MedicalRecordService', $e);
+            return false;
         }
     }
 
     public function getAllByDoctor(Request $request, int $doctorId)
     {
         try {
-            $query = MedicalRecord::query()->with(['appointment.doctor.user', 'appointment.patient.user'])
+            $query = MedicalRecord::query()->with(['appointment.doctor', 'appointment.patient'])
                 ->whereHas('appointment.doctor', function ($q) use ($doctorId) {
                     $q->where('doctor_id', $doctorId);
                 });
             $query = $this->search($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByDoctor', 'MedicalRecordService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByDoctor', 'MedicalRecordService', $e);
+            return false;
         }
     }
 
     public function getAllByPatient(Request $request, int $patientId)
     {
         try {
-            $query = MedicalRecord::query()->with(['appointment.doctor.user', 'appointment.patient.user'])
+            $query = MedicalRecord::query()->with(['appointment.doctor', 'appointment.patient'])
                 ->whereHas('appointment.patient', function ($q) use ($patientId) {
                     $q->where('patient_id', $patientId);
                 });
             $query = $this->search($query, $request);
             $page = self::limitThePages($query, $request);
             return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
-        } catch (Exception $e) {
-            return self::theLog('getAllByPatient', 'MedicalRecordService', $e);
+        } catch (Throwable $e) {
+            self::theLog('getAllByPatient', 'MedicalRecordService', $e);
+            return false;
         }
     }
 

@@ -22,7 +22,7 @@ class UpdateMedicalRecordRequest extends FormRequest
      */
     public function rules(): array
     {
-        $recordId = $this->route('doctorId') ?? null;
+        $recordId = $this->route('recordId');
 
         return [
             'appointment_id' => 'sometimes|integer|exists:appointments,appointment_id|unique:medical_records,appointment_id,' . $recordId . ',record_id',
