@@ -37,7 +37,7 @@ class AuthAdminControllerTest extends TestCase
 
     private function getNonAdminToken(): string
     {
-        return $this->getNonAdmin()->createToken('adminToken', ['admin'])->plainTextToken;
+        return $this->getNonAdmin()->createToken('nonAdminToken')->plainTextToken;
     }
 
     private function loginPayload(array $overrides = []): array
