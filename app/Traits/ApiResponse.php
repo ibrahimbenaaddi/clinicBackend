@@ -69,7 +69,7 @@ trait ApiResponse
             'status' => true,
             'message' => ApiMessages::LOGIN->success(),
             'data' => [
-                'user ' => $user,
+                'user' => $user,
                 'token' => $token,
             ]
         ], 200);
@@ -81,7 +81,7 @@ trait ApiResponse
             'status' => true,
             'message' => ApiMessages::REGISTER->success(),
             'data' => [
-                'user ' => $user,
+                'user' => $user,
                 'token' => $token,
             ]
         ], 200);

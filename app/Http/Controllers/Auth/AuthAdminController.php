@@ -26,11 +26,11 @@ class AuthAdminController extends Controller
     {
         try {
             $credentials = $request->validated();
-            if (! $doctor = $this->service->login($credentials)) {
+            if (! $admin = $this->service->login($credentials)) {
                 return self::failedLogin();
             }
-            $token = $doctor->createToken('adminToken', ['admin'])->plainTextToken;
-            return self::logged(new UserResource($doctor), $token);
+            $token = $admin->createToken('adminToken', ['admin'])->plainTextToken;
+            return self::logged(new UserResource($admin), $token);
         } catch (Throwable $e) {
             self::theLog('login', 'AuthAdminController', $e);
             return self::failedLogin();
