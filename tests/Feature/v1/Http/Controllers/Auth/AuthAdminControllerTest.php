@@ -15,7 +15,7 @@ class AuthAdminControllerTest extends TestCase
     private const URL_LOGOUT = self::URL . '/logout';
     private const URL_PROTECTED = self::URL . '/doctors';
     private const PASSWORD = 'password';
-    private const THROTTLE_LIMIT = 6;
+    private const THROTTLE_LIMIT = 5;
 
     private User $admin;
 

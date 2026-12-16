@@ -25,7 +25,7 @@ class AuthPatientService
             $userData['role'] = 'patient';
 
             $patientData = Arr::only($credentials, ['date_birth', 'address', 'phone', 'insurance_info']);
-            
+
             $patient = User::create($userData)->patient()->create($patientData); // one reason for using var $patient if some error through the creation , we can rollback
             DB::commit();
             return $patient;
@@ -39,23 +39,17 @@ class AuthPatientService
     public function login(array $credentials): Patient|false
     {
         try {
-            if (! Auth::attempt($credentials)) {
+            $user = User::where('email', $credentials['email'])->first();
+
+            if (! $user || ! Hash::check($credentials['password'], $user->password)) {
                 return false;
             }
 
-            $user = Auth::user();
-            if (! $user || $user->role !== 'patient') {
-                Auth::logout();
+            if ($user->role !== 'patient' || ! $user->patient) {
                 return false;
             }
 
-            $patient = $user->patient;
-            if (! $patient) {
-                Auth::logout();
-                return false;
-            }
-
-            return $patient;
+            return $user->patient;
         } catch (Throwable $e) {
             self::theLog('login', 'AuthPatientService', $e);
             return false;

@@ -39,23 +39,17 @@ class AuthDoctorService
     public function login(array $credentials): Doctor|false
     {
         try {
-            if (! Auth::attempt($credentials)) {
+            $user = User::where('email', $credentials['email'])->first();
+
+            if (! $user || ! Hash::check($credentials['password'], $user->password)) {
                 return false;
             }
 
-            $user = Auth::user();
-            if (! $user || $user->role !== 'doctor') {
-                Auth::logout();
+            if ($user->role !== 'doctor' || ! $user->doctor) {
                 return false;
             }
 
-            $doctor = $user->doctor;
-            if (! $doctor) {
-                Auth::logout();
-                return false;
-            }
-
-            return $doctor;
+            return $user->doctor;
         } catch (Throwable $e) {
             self::theLog('login', 'AuthDoctorService', $e);
             return false;

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function(){
 
-    Route::middleware('throttle:5,1')->group(function () {
+    Route::middleware(['throttle:auth'])->group(function () {
     
         Route::controller(AuthPatientController::class)->group(function () {
             Route::prefix('patients')->group(function () {
@@ -37,7 +37,7 @@ Route::prefix('v1')->group(function(){
         });
     });
     
-    Route::middleware('throttle:60,1')->group(function () {
+    Route::middleware(['throttle:app'])->group(function () {
     
         Route::middleware('isPatient')->group(function () {
             Route::prefix('patients')->group(function () {
