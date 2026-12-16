@@ -14,12 +14,12 @@ class DoctorFactory extends Factory
     {
         return [
             'specialization' => $this->faker->randomElement([
-                'Cardiology',
-                'Dermatology',
-                'Neurology',
-                'Pediatrics',
-                'Orthopedics',
-                'Ophthalmology'
+                'cardiology',
+                'dermatology',
+                'neurology',
+                'pediatrics',
+                'orthopedics',
+                'ophthalmology',
             ]),
             'license_number' => strtoupper($this->faker->bothify('LIC####??')),
             'phone' => $this->faker->phoneNumber(),
