@@ -1,0 +1,41 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\AppointmentSlot;
+use App\Models\Doctor;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Carbon;
+
+/**
+ * @extends Factory<AppointmentSlot>
+ */
+class AppointmentSlotFactory extends Factory
+{
+    protected $model = AppointmentSlot::class;
+
+    public function definition(): array
+    {
+        $start = Carbon::instance($this->faker->dateTimeBetween('now', '+2 months'));
+        $end = (clone $start)->addDays($this->faker->numberBetween(0, 7));
+        $days = (int) $start->diffInDays($end) + 1;
+        $maxPatients = 40 * $days;
+        return [
+            'start_date'   => $start->toDateString(),
+            'end_date'     => $end->toDateString(),
+            'status'       => 'available',
+            'booked_count' => 0,
+            'max_patients' => $maxPatients,
+        ];
+    }
+
+    /**
+     * Slot for a specific doctor.
+     */
+    public function forDoctor(Doctor $doctor): static
+    {
+        return $this->state(fn () => [
+            'doctor_id' => $doctor->doctor_id,
+        ]);
+    }
+}

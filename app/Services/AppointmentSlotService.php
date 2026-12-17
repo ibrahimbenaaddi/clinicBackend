@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Http\Resources\AvailableSlotResource;
 use App\Models\AppointmentSlot;
 use App\Traits\Searchable;
 use App\Traits\LogError;
@@ -40,7 +39,7 @@ class AppointmentSlotService
             }
             $query = $this->sortByDate($query, $request);
             $page = self::limitThePages($query, $request);
-            return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
+            return $query->paginate(self::$perPage, ['*'], 'page', $page);
         } catch (Throwable $e) {
             self::theLog('getAllAppointments', 'AppointmentService', $e);
             return false;
@@ -138,12 +137,7 @@ class AppointmentSlotService
                 ->where('doctor_id', $doctorId)
                 ->where('status', 'available')
                 ->orderBy('start_date');
-            $uniqueSlots = $this->sortByDate($query, $request)->get()->unique(function ($slot) {
-                return $slot->start_date->format('Y-m-d');
-            });
-            $grouped = $uniqueSlots->groupBy(fn($slot) => $slot->start_date->toDateString())
-                ->map(fn($day) => AvailableSlotResource::collection($day));
-            return $grouped;
+            return $this->sortByDate($query, $request)->get();
         } catch (Throwable $e) {
             self::theLog('availableByDoctor', 'AppointmentSlotService', $e);
             return false;
@@ -156,7 +150,7 @@ class AppointmentSlotService
             $query = AppointmentSlot::query()->with('doctor')->where('doctor_id', $doctorId);
             $query = $this->sortByDate($query, $request);
             $page = self::limitThePages($query, $request);
-            return $query->latest()->paginate(self::$perPage, ['*'], 'page', $page);
+            return $query->paginate(self::$perPage, ['*'], 'page', $page);
         } catch (Throwable $e) {
             self::theLog('getAllByDoctor', 'AppointmentSlotService', $e);
             return false;
@@ -166,10 +160,10 @@ class AppointmentSlotService
     private function sortByDate(Builder $query, Request $request): Builder
     {
         if ($request->filled('date')) {
-            $query->whereDate('start_time', $request->query('date'));
+            $query->whereDate('start_date', $request->query('date'));
         } elseif ($request->filled('from') || $request->filled('to')) {
-            $query->when($request->filled('from'), fn($q) => $q->whereDate('start_time', '>=', $request->query('from')))
-                ->when($request->filled('to'), fn($q) => $q->whereDate('start_time', '<=', $request->query('to')));
+            $query->when($request->filled('from'), fn($q) => $q->whereDate('start_date', '>=', $request->query('from')))
+                ->when($request->filled('to'), fn($q) => $q->whereDate('start_date', '<=', $request->query('to')));
         }
         return $query;
     }

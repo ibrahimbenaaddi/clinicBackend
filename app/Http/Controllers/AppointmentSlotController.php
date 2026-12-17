@@ -6,6 +6,7 @@ use App\Http\Requests\QueryParamRequest;
 use App\Http\Requests\StoreAppointmentSlotRequest;
 use App\Http\Requests\UpdateAppointmentSlotRequest;
 use App\Http\Resources\AppointmentSlotResource;
+use App\Http\Resources\AvailableSlotResource;
 use App\Models\AppointmentSlot;
 use App\Services\AppointmentSlotService;
 use App\Traits\ApiResponse;
@@ -14,7 +15,6 @@ use App\Traits\LogError;
 use Illuminate\Auth\Access\AuthorizationException;
 use Throwable;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Resources\Json\JsonResource;
 
 class AppointmentSlotController extends Controller
 {
@@ -138,7 +138,7 @@ class AppointmentSlotController extends Controller
             if (! $slots = $this->service->availableByDoctor($request, $doctorId)) {
                 return self::failedRead();
             };
-            return self::read(new JsonResource($slots));
+            return self::read(AvailableSlotResource::collection($slots));
         } catch (Throwable $e) {
             self::theLog('availableByDoctor', 'AppointmentSlotController', $e);
             return self::failedRead();
