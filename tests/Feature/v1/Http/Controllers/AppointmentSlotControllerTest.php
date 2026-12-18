@@ -5,6 +5,7 @@ namespace Tests\Feature\v1\Http\Controllers;
 use App\Models\AppointmentSlot;
 use App\Models\Doctor;
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -17,6 +18,7 @@ class AppointmentSlotControllerTest extends TestCase
     private const COUNT_SLOTS = 15;
     private const URL_PATIENT = 'api/v1/patients/availableSlots/';
     private const URL_DOCTOR = 'api/v1/doctors/slots/';
+    private const URL_ADMIN = 'api/v1/admin/slots';
     private const TABLE = 'appointment_slots';
 
     private Doctor $doctor;
@@ -154,6 +156,37 @@ class AppointmentSlotControllerTest extends TestCase
         $response->assertStatus(200);
 
         $this->assertSoftDeleted($slot);
+    }
+    // Admin
+    public function test_admin_can_retrive_all_slots(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        Sanctum::actingAs($admin, ['admin'], null);
+        $perPage = 10;
+        $pages = 2;
+
+        $firstPage = $this->getJson(self::URL_ADMIN . '?page=1');
+        $secondPage = $this->getJson(self::URL_ADMIN . '?page=2');
+
+        $firstPage->assertStatus(200)
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', self::COUNT_SLOTS);
+
+        $secondPage->assertStatus(200)
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('pagination.current_page', 2)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', self::COUNT_SLOTS);
+
+        $actualIds = array_merge(collect($firstPage->json('data'))->pluck('id')->all(), collect($secondPage->json('data'))->pluck('id')->all());
+        $expectedIds = $this->slots->pluck('slot_id')->all();
+        $this->assertEqualsCanonicalizing($expectedIds, $actualIds);
+
+        $this->assertDatabaseCount(self::TABLE, self::COUNT_SLOTS);
     }
     // Sad Paths
     //    Patient
