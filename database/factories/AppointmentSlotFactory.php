@@ -20,7 +20,10 @@ class AppointmentSlotFactory extends Factory
         $end = (clone $start)->addDays($this->faker->numberBetween(0, 7));
         $days = (int) $start->diffInDays($end) + 1;
         $maxPatients = 40 * $days;
+        $doctor_id = Doctor::factory()->forUser(['role' => 'doctor'])->create()->doctor_id;
+
         return [
+            'doctor_id'    => $doctor_id,
             'start_date'   => $start->toDateString(),
             'end_date'     => $end->toDateString(),
             'status'       => 'available',
