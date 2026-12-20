@@ -217,7 +217,7 @@ class AppointmentService
                 return false;
             }
 
-            if(! $this->makeSlotAvailable($appointment->appointmentSlot)){
+            if (! $this->makeSlotAvailable($appointment->appointmentSlot)) {
                 DB::rollBack();
                 return false;
             };

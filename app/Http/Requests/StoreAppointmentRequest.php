@@ -24,7 +24,7 @@ class StoreAppointmentRequest extends FormRequest
      */
     public function rules(): array
     {
-        $end_date = AppointmentSlot::find($this->slot_id)->end_date; // if slot_id not exists the rule will stop the request 
+        $end_date = AppointmentSlot::find($this->slot_id)?->end_date; // if slot_id not exists the rule will stop the request 
         return [
             'patient_id' => 'required|integer|exists:patients,patient_id',
             'doctor_id' => 'required|integer|exists:doctors,doctor_id',
