@@ -40,8 +40,10 @@ class AppointmentFactory extends Factory
      */
     public function forDoctor(Doctor $doctor): static
     {
+        $slot = AppointmentSlot::factory()->forDoctor($doctor)->create();
         return $this->state(fn() => [
-            'doctor_id' => $doctor->doctor_id,
+            'doctor_id' => $slot->doctor_id,
+            'slot_id' => $slot->slot_id,
         ]);
     }
 
