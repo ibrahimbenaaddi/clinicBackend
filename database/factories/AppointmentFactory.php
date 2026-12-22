@@ -48,7 +48,7 @@ class AppointmentFactory extends Factory
     }
 
     /**
-     * Slot for a specific doctor.
+     * Slot for a specific patient.
      */
     public function forPatient(Patient $patient): static
     {
