@@ -27,7 +27,7 @@ class UpdateInvoiceRequest extends FormRequest
         return [
             'appointment_id' => 'sometimes|integer|exists:appointments,appointment_id|unique:invoices,appointment_id,' . $invoiceId . ',invoice_id',
             'amount' => 'sometimes|numeric|min:0',
-            'invoice_date' => 'sometimes|date|after_or_equal:today|date_format:Y-m-d',
+            'invoice_date' => 'sometimes|date|after_or_equal:today|date_format:Y-m-d H:i:s',
             'status' => 'sometimes|in:pending,paid,cancelled,refunded,overdue',
             'payment_method' => 'sometimes|string|in:cash,card,insurance,bank_transfer'
         ];

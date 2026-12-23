@@ -19,6 +19,12 @@ class InvoicePolicy
         return $user->role === 'admin';
     }
 
+    public function update(User $user, int $invoiceId): bool
+    {
+        return $user->role === 'admin' || $user->appointments()->whereHas('invoices', function ($q) use($invoiceId) {
+                $q->where('invoice_id', $invoiceId);
+        })->exists();
+    }
     /**
      * Determine whether the user can delete the model.
      */

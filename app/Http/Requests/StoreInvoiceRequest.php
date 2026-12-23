@@ -25,7 +25,7 @@ class StoreInvoiceRequest extends FormRequest
         return [
             'appointment_id' => 'required|integer|exists:appointments,appointment_id|unique:invoices,appointment_id',
             'amount' => 'required|numeric|min:0',
-            'invoice_date' => 'required|date|after_or_equal:today|date_format:Y-m-d',
+            'invoice_date' => 'required|date|after_or_equal:today|date_format:Y-m-d H:i:s',
             'payment_method' => 'required|string|in:cash,card,insurance,bank_transfer'
         ];
     }

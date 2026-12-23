@@ -23,7 +23,7 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
-            'invoice_date' => 'datetime',
+            'invoice_date' => 'datetime:Y-m-d H:i:s',
         ];
     }
     public function appointment()

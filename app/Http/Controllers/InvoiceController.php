@@ -133,12 +133,16 @@ class InvoiceController extends Controller
     public function update(UpdateInvoiceRequest $request, int $invoiceId): JsonResponse
     {
         try {
+            $this->authorize('update', [Invoice::class, $invoiceId]);
             $credentials = $request->validated();
             if (! $invoice = $this->service->updateInvoice($credentials, $invoiceId)) {
                 return self::failedUpdate();
             }
             return self::updateSuccess(new InvoiceResource($invoice));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('update', 'InvoiceController', $e);
             return self::failedUpdate();
         }
@@ -157,6 +161,9 @@ class InvoiceController extends Controller
             }
             return self::delete();
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('destroy', 'InvoiceController', $e);
             return self::failedDelete();
         }

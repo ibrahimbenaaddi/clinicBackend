@@ -24,13 +24,14 @@ class InvoiceFactory extends Factory
         return [
             'appointment_id' => $appointment->appointment_id,
             'amount' => $this->faker->randomFloat(2, 10, 500),
-            'invoice_date' => $this->faker->dateTimeBetween('2026-12-00', '2027-12-00'),
+            'invoice_date' => $this->faker->dateTimeBetween('2027-01-01', '2027-12-01')->format('Y-m-d H:i:s'),
             'payment_method' => $this->faker->randomElement([
                 'cash',
                 'card',
                 'insurance',
                 'bank_transfer',
             ]),
+            'created_at' => $this->faker->dateTimeBetween('2027-01-01', '2027-12-01')->format('Y-m-d H:i:s'), // to avoid conflict in latest() 
         ];
     }
 

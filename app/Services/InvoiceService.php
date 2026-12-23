@@ -29,7 +29,7 @@ class InvoiceService
     public function getAllInvoices(Request $request)
     {
         try {
-            $query = Invoice::query()->with(['appointment.doctor.user', 'appointment.patient.user']);
+            $query = Invoice::query()->with(['appointment.doctor', 'appointment.patient']);
             $query = self::whereQuery($query, $request, 'status', self::$validStatus);
             $query = self::whereQuery($query, $request, 'payment_method', self::$validMethodPayment);
             $query = $this->filter($query, $request);
