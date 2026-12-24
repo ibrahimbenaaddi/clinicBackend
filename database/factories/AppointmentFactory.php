@@ -30,7 +30,7 @@ class AppointmentFactory extends Factory
             'slot_id' => $slot->slot_id,
             'start_time' => '08:00:00',
             'end_time' => '12:00:00',
-            'reason_for_visit' => $this->faker->sentence(),
+            'reason_for_visit' => $this->faker->text(1000),
             'appointment_date' => $slot->end_date,
         ];
     }
