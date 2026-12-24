@@ -20,6 +20,7 @@ class InvoiceFactory extends Factory
      */
     public function definition(): array
     {
+        $date = $this->faker->dateTimeBetween('2027-04-01', '2027-10-01')->format('Y-m-d H:i:s');
         $appointment = Appointment::factory()->create();
         return [
             'appointment_id' => $appointment->appointment_id,
@@ -31,7 +32,8 @@ class InvoiceFactory extends Factory
                 'insurance',
                 'bank_transfer',
             ]),
-            'created_at' => $this->faker->dateTimeBetween('2027-01-01', '2027-12-01')->format('Y-m-d H:i:s'), // to avoid conflict in latest() 
+            'created_at' => $date, // to avoid conflict in latest() in test 
+            'updated_at' => $date, 
         ];
     }
 

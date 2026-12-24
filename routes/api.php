@@ -55,7 +55,7 @@ Route::prefix('v1')->group(function(){
                 });
                 Route::controller(MedicalRecordController::class)->group(function () {
                     Route::get('/{patientId}/records', 'getAllByPatient')->where('patientId', '[0-9]+');
-                    Route::get('/records/{recordId}', 'show')->where('recordId', '[0-9]+');
+                    Route::get('/records/{recordId}', 'showForPatient')->where('recordId', '[0-9]+');
                 });
                 Route::controller(PrescriptionController::class)->group(function () {
                     Route::get('/{patientId}/prescriptions', 'getAllByPatient')->where('patientId', '[0-9]+');
@@ -93,7 +93,7 @@ Route::prefix('v1')->group(function(){
                 Route::controller(MedicalRecordController::class)->group(function () {
                     Route::get('/{doctorId}/records', 'getAllByDoctor')->where('doctorId', '[0-9]+');
                     Route::prefix('records')->group(function () {
-                        Route::get('/{recordId}', 'show')->where('recordId', '[0-9]+');
+                        Route::get('/{recordId}', 'showForDoctor')->where('recordId', '[0-9]+');
                         Route::post('/', 'store');
                         Route::patch('/{recordId}', 'update')->where('recordId', '[0-9]+');
                         Route::delete('/{recordId}', 'destroy')->where('recordId', '[0-9]+');

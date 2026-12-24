@@ -14,6 +14,19 @@ class MedicalRecordPolicy
         return $user->role === 'admin';
     }
 
+    public function showForPatient(User $patient, int $recordId): bool
+    {
+        return $patient->appointments()->whereHas('record', function ($q) use ($recordId){
+            $q->where('record_id', $recordId);
+        })->exists();
+    }
+
+    public function showForDoctor(User $doctor, int $recordId): bool
+    {
+        return $doctor->appointments()->whereHas('record', function ($q) use ($recordId){
+            $q->where('record_id', $recordId);
+        })->exists();
+    }
     public function getAllByDoctor(User $doctor, int $doctorId)
     {
         return $doctor->doctor_id === $doctorId;

@@ -86,6 +86,42 @@ class MedicalRecordController extends Controller
         }
     }
 
+    public function showForPatient(int $recordId): JsonResponse
+    {
+        try {
+            $this->authorize('showForPatient', [MedicalRecord::class, $recordId]);
+            self::validatorId($recordId, $this->primaryKey, $this->table);
+            if (! $record = $this->service->getMedicalRecord($recordId)) {
+                return self::failedRead();
+            };
+            return self::read(new MedicalRecordResource($record));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('showForPatient', 'MedicalRecordController', $e);
+            return self::failedRead();
+        }
+    }
+
+    public function showForDoctor(int $recordId): JsonResponse
+    {
+        try {
+            $this->authorize('showForDoctor', [MedicalRecord::class, $recordId]);
+            self::validatorId($recordId, $this->primaryKey, $this->table);
+            if (! $record = $this->service->getMedicalRecord($recordId)) {
+                return self::failedRead();
+            };
+            return self::read(new MedicalRecordResource($record));
+        } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
+            self::theLog('showForDoctor', 'MedicalRecordController', $e);
+            return self::failedRead();
+        }
+    }
+
     /**
      * Update the specified resource in storage.
      */
