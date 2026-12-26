@@ -17,9 +17,9 @@ class AppointmentControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const AIBILITY_PATIENT = ['patient'];
-    private const AIBILITY_DOCTOR = ['doctor'];
-    private const AIBILITY_ADMIN = ['admin'];
+    private const ABILITY_PATIENT = ['patient'];
+    private const ABILITY_DOCTOR = ['doctor'];
+    private const ABILITY_ADMIN = ['admin'];
     private const URL_PATIENT = '/api/v1/patients/';
     private const URL_DOCTOR = '/api/v1/doctors/';
     private const URL_ADMIN = '/api/v1/admin/appointments/';
@@ -58,7 +58,7 @@ class AppointmentControllerTest extends TestCase
     // Patient
     public function test_patient_can_retrieve_his_appointments(): void
     {
-        Sanctum::actingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $perPage = 10;
         $pages = 2;
@@ -87,7 +87,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_can_show_his_appointment(): void
     {
-        Sanctum::actingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
         $appointmentId = $this->appointments->first()->appointment_id;
 
         $response = $this->getJson(self::URL_APPOINTMENT . $appointmentId);
@@ -103,7 +103,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_can_create_appointment(): void
     {
-        Sanctum::actingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
         $appointmentData = $this->appointmentPayload();
 
         $response = $this->postJson(self::URL_APPOINTMENT, $appointmentData);
@@ -119,7 +119,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_can_cancel_his_appointment(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
         $appointmentId = $this->appointments->first()->appointment_id;
         $status = 'cancelled';
 
@@ -138,7 +138,7 @@ class AppointmentControllerTest extends TestCase
     // Doctor
     public function test_doctor_can_retrieve_his_appointments(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
 
         $perPage = 10;
         $pages = 2;
@@ -167,7 +167,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_show_his_appointment(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = $this->doctorAppointments->first()->appointment_id;
 
         $response = $this->getJson(self::URL_DOCTOR . $this->doctor->doctor_id . '/appointments/' . $appointmentId);
@@ -184,7 +184,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_confirme_his_appointment(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = Appointment::factory()->forDoctor($this->doctor)->forPatient($this->patient)->create()->appointment_id;
         $status = 'confirmed';
 
@@ -203,7 +203,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_noshow_his_appointment(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = Appointment::factory()->forDoctor($this->doctor)->forPatient($this->patient)->create()->appointment_id;
         $status = 'no_show';
 
@@ -222,7 +222,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_complete_his_appointment(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = Appointment::factory()->forDoctor($this->doctor)->forPatient($this->patient)->create()->appointment_id;
         $status = 'completed';
 
@@ -241,7 +241,7 @@ class AppointmentControllerTest extends TestCase
     // Admin
     public function test_admin_can_retrieve_all_appointments(): void
     {
-        Sanctum::actingAs($this->admin, self::AIBILITY_ADMIN, self::GUARD);
+        Sanctum::actingAs($this->admin, self::ABILITY_ADMIN, self::GUARD);
         $perPage = 10;
         $pages = 3;
         $totalCount = self::COUNT_APPOINTMENTS * 2;
@@ -280,7 +280,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_admin_can_update_appointment(): void
     {
-        Sanctum::actingAs($this->admin, self::AIBILITY_ADMIN, self::GUARD);
+        Sanctum::actingAs($this->admin, self::ABILITY_ADMIN, self::GUARD);
         $appointmentId = $this->appointments->first()->appointment_id;
         $updateData = ['appointment_date' => '2030-12-12', 'status' => 'cancelled'];
 
@@ -302,7 +302,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_admin_can_delete_appointment(): void
     {
-        Sanctum::actingAs($this->admin, self::AIBILITY_ADMIN, self::GUARD);
+        Sanctum::actingAs($this->admin, self::ABILITY_ADMIN, self::GUARD);
         $appointment = $this->appointments->first();
 
         $response = $this->deleteJson(self::URL_ADMIN . $appointment->appointment_id);
@@ -314,7 +314,7 @@ class AppointmentControllerTest extends TestCase
     // Patient
     public function test_patient_cannot_retrieve_his_appointments_when_patientid_missing(): void
     {
-        Sanctum::actingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->getJson(self::URL_PATIENT . '/appointments');
         $response->assertstatus(404);
@@ -323,7 +323,7 @@ class AppointmentControllerTest extends TestCase
     public function test_patient_cannot_retrieve_unowned_appointments(): void
     {
         $patient = Patient::factory()->forUser(self::ROLE_PATIENT)->create();
-        Sanctum::actingAs($patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->getJson(self::URL_PATIENT . $this->patient->patient_id . '/appointments');
         $response->assertStatus(403);
@@ -332,7 +332,7 @@ class AppointmentControllerTest extends TestCase
     public function test_patient_cannot_show_unowned_appointment(): void
     {
         $patient = Patient::factory()->forUser(self::ROLE_PATIENT)->create();
-        Sanctum::actingAs($patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($patient, self::ABILITY_PATIENT, self::GUARD);
         $appointmentId = $this->appointments->first()->appointment_id;
 
         $response = $this->getJson(self::URL_APPOINTMENT . $appointmentId);
@@ -341,7 +341,7 @@ class AppointmentControllerTest extends TestCase
     // check Validation StoreAppointmentRequest bc used only on Appointment::store not shared request
     public function test_patient_cannot_create_appointment_all_fields_missing(): void
     {
-        Sanctum::actingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT);
         $response->assertStatus(422);
@@ -350,7 +350,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_patientid_invalid(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['patient_id' => 'not integer']));
         $response->assertStatus(422);
@@ -359,7 +359,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_patientid_non_exists(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['patient_id' => 9999]));
         $response->assertStatus(422);
@@ -368,7 +368,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_doctorid_invalid(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['doctor_id' => 'not integer']));
         $response->assertStatus(422);
@@ -377,7 +377,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_doctorid_non_exists(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['doctor_id' => 9999]));
         $response->assertStatus(422);
@@ -386,7 +386,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_slotid_invalid(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['slot_id' => 'not integer']));
         $response->assertStatus(422);
@@ -395,7 +395,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_slotid_non_exists(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['slot_id' => 9999]));
         $response->assertStatus(422);
@@ -404,7 +404,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_reason_visit_invalid(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['reason_for_visit' => 1234568]));
         $response->assertStatus(422);
@@ -413,7 +413,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_reason_visit_below_10_chars(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['reason_for_visit' => Str::random(9)]));
         $response->assertStatus(422);
@@ -422,7 +422,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_reason_visit_over_1000_chars(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['reason_for_visit' => Str::random(1001)]));
         $response->assertStatus(422);
@@ -431,7 +431,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_create_appointment_appointmentdate_invalid(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['appointment_date' => 'not a valid date']));
         $response->assertStatus(422);
@@ -440,7 +440,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_patient_cannot_cancel_his_appointment_appointmentid_missing(): void
     {
-        Sanctum::ActingAs($this->patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
 
         $response = $this->patchJson(self::URL_PATIENT . $this->patient->patient_id . '/appointments/' . '/cancel');
         $response->assertStatus(404);
@@ -449,7 +449,7 @@ class AppointmentControllerTest extends TestCase
     public function test_patient_cannot_cancel_unowned_appointment(): void
     {
         $patient = Patient::factory()->forUser(self::ROLE_PATIENT)->create();
-        Sanctum::ActingAs($patient, self::AIBILITY_PATIENT, self::GUARD);
+        Sanctum::ActingAs($patient, self::ABILITY_PATIENT, self::GUARD);
         $appointmentId = $this->appointments->first()->appointment_id;
 
         $response = $this->patchJson(self::URL_PATIENT . $this->patient->patient_id . '/appointments/' . $appointmentId . '/cancel');
@@ -458,7 +458,7 @@ class AppointmentControllerTest extends TestCase
     // Doctor
     public function test_doctor_cannot_retrieve_his_appointments_when_doctorid_missing(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
 
         $response = $this->getJson(self::URL_DOCTOR . '/appointments');
         $response->assertstatus(404);
@@ -467,7 +467,7 @@ class AppointmentControllerTest extends TestCase
     public function test_doctor_cannot_retrieve_unowned_appointments(): void
     {
         $doctor = Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
-        Sanctum::actingAs($doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($doctor, self::ABILITY_DOCTOR, self::GUARD);
 
         $response = $this->getJson(self::URL_DOCTOR . $this->doctor->doctor_id . '/appointments');
         $response->assertStatus(403);
@@ -476,7 +476,7 @@ class AppointmentControllerTest extends TestCase
     public function test_doctor_cannot_show_unowned_appointment(): void
     {
         $doctor = Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
-        Sanctum::actingAs($doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = $this->doctorAppointments->first()->appointment_id;
 
         $response = $this->getJson(self::URL_DOCTOR . $this->doctor->doctor_id . '/appointments/' . $appointmentId);
@@ -485,7 +485,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_confirme_his_appointment_missing_ids(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
 
         $response = $this->patchJson(self::URL_DOCTOR . '/appointments/' . '/confirme');
         $response->assertStatus(404);
@@ -493,7 +493,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_noshow_his_appointment_missing_ids(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
 
         $response = $this->patchJson(self::URL_DOCTOR . '/appointments/' . '/noshow');
         $response->assertStatus(404);
@@ -501,7 +501,7 @@ class AppointmentControllerTest extends TestCase
 
     public function test_doctor_can_complete_his_appointment_missing_ids(): void
     {
-        Sanctum::actingAs($this->doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
 
         $response = $this->patchJson(self::URL_DOCTOR . '/appointments/' . '/complete');
         $response->assertStatus(404);
@@ -510,7 +510,7 @@ class AppointmentControllerTest extends TestCase
     public function test_doctor_can_confirme_unowned_appointment(): void
     {
         $doctor = Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
-        Sanctum::actingAs($doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = Appointment::factory()->forDoctor($this->doctor)->forPatient($this->patient)->create()->appointment_id;
 
         $response = $this->patchJson(self::URL_DOCTOR . $this->doctor->doctor_id . '/appointments/' . $appointmentId . '/confirme');
@@ -520,7 +520,7 @@ class AppointmentControllerTest extends TestCase
     public function test_doctor_can_noshow_unowned_appointment(): void
     {
         $doctor = Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
-        Sanctum::actingAs($doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = Appointment::factory()->forDoctor($this->doctor)->forPatient($this->patient)->create()->appointment_id;
 
         $response = $this->patchJson(self::URL_DOCTOR . $this->doctor->doctor_id . '/appointments/' . $appointmentId . '/noshow');
@@ -530,7 +530,7 @@ class AppointmentControllerTest extends TestCase
     public function test_doctor_can_complete_unowned_appointment(): void
     {
         $doctor = Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
-        Sanctum::actingAs($doctor, self::AIBILITY_DOCTOR, self::GUARD);
+        Sanctum::actingAs($doctor, self::ABILITY_DOCTOR, self::GUARD);
         $appointmentId = Appointment::factory()->forDoctor($this->doctor)->forPatient($this->patient)->create()->appointment_id;
 
         $response = $this->patchJson(self::URL_DOCTOR . $this->doctor->doctor_id . '/appointments/' . $appointmentId . '/complete');

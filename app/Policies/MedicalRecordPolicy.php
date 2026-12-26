@@ -27,6 +27,21 @@ class MedicalRecordPolicy
             $q->where('record_id', $recordId);
         })->exists();
     }
+
+    public function update(User $user, int $recordId): bool
+    {
+        return $user->role === 'admin' || $user->appointments()->whereHas('record', function ($q) use ($recordId){
+            $q->where('record_id', $recordId);
+        })->exists();
+    }
+
+    public function delete(User $user, int $recordId): bool
+    {
+        return $user->role === 'admin' || $user->appointments()->whereHas('record', function ($q) use ($recordId){
+            $q->where('record_id', $recordId);
+        })->exists();
+    }
+
     public function getAllByDoctor(User $doctor, int $doctorId)
     {
         return $doctor->doctor_id === $doctorId;

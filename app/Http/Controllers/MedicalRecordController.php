@@ -128,6 +128,7 @@ class MedicalRecordController extends Controller
     public function update(UpdateMedicalRecordRequest $request, int $recordId): JsonResponse
     {
         try {
+            $this->authorize('update', [MedicalRecord::class, $recordId]);
             self::validatorId($recordId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $record = $this->service->updateMedicalRecord($credentials, $recordId)) {
@@ -135,6 +136,9 @@ class MedicalRecordController extends Controller
             }
             return self::updateSuccess(new MedicalRecordResource($record));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('update', 'MedicalRecordController', $e);
             return self::failedUpdate();
         }
@@ -146,12 +150,16 @@ class MedicalRecordController extends Controller
     public function destroy(int $recordId): JsonResponse
     {
         try {
+            $this->authorize('delete', [MedicalRecord::class, $recordId]);
             self::validatorId($recordId, $this->primaryKey, $this->table);
             if (! $this->service->deleteMedicalRecord($recordId)) {
                 return self::failedDelete();
             }
             return self::delete();
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('destroy', 'MedicalRecordController', $e);
             return self::failedDelete();
         }

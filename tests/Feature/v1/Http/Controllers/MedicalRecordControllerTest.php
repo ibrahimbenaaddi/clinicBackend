@@ -5,6 +5,7 @@ namespace Tests\Feature\v1\Http\Controllers;
 use App\Models\Doctor;
 use App\Models\MedicalRecord;
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -77,6 +78,11 @@ class MedicalRecordControllerTest extends TestCase
         $actualIds = array_merge(collect($firstPage->json('data'))->pluck('id')->all(), collect($secondPage->json('data'))->pluck('id')->all());
         $expectedIds = $records->pluck('record_id')->all();
         $this->assertEqualsCanonicalizing($expectedIds, $actualIds);
+    }
+
+    private function createAdmin(): User
+    {
+        return User::factory()->create(self::ROLE_ADMIN);
     }
 
     private function createAnotherPatient(): Patient
@@ -202,6 +208,73 @@ class MedicalRecordControllerTest extends TestCase
         ]);
     }
 
+    public function test_doctor_can_update_his_record(): void
+    {
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
+        $updateData = ['symptoms' => 'no symptoms', 'diagnosis_code' => 'aex1565'];
+
+        $response = $this->patchJson(self::URL_DOCTOR_RECORD . $this->doctorRecords->first()->record_id, $updateData);
+        $response->assertStatus(200);
+        $response->assertJsonFragment([
+            'symptoms' => $updateData['symptoms'],
+            'diagnosis_code' => $updateData['diagnosis_code'],
+        ]);
+
+        $this->assertDatabaseHas(self::TABLE, [
+            'symptoms' => $updateData['symptoms'],
+            'diagnosis_code' => $updateData['diagnosis_code'],
+        ]);
+    }
+
+    public function test_doctor_can_delete_his_record(): void
+    {
+        Sanctum::actingAs($this->doctor, self::ABILITY_DOCTOR, self::GUARD);
+        $record = $this->doctorRecords->first();
+
+        $response = $this->deleteJson(self::URL_DOCTOR_RECORD . $record->record_id);
+        $response->assertStatus(200);
+
+        $this->assertSoftDeleted($record);
+    }
+    // Admin
+    public function test_admin_can_retrieve_all_records(): void
+    {
+        Sanctum::actingAs($this->createAdmin(), self::ABILITY_ADMIN, self::GUARD);
+        $perPage = 10;
+        $pages = 3;
+        $totalCount = self::RECORDS_COUNT * 2;
+
+        $firstPage = $this->getJson(self::URL_ADMIN . '?page=1');
+        $secondPage = $this->getJson(self::URL_ADMIN . '?page=2');
+        $thirdPage = $this->getJson(self::URL_ADMIN . '?page=3');
+
+        $firstPage->assertStatus(200)
+            ->assertJsonCount($perPage, 'data')
+            ->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', $totalCount);
+
+        $secondPage->assertStatus(200)
+            ->assertJsonCount($perPage, 'data')
+            ->assertJsonPath('pagination.current_page', 2)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', $totalCount);
+
+        $thirdPage->assertStatus(200)
+            ->assertJsonCount($perPage, 'data')
+            ->assertJsonPath('pagination.current_page', 3)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', $totalCount);
+
+        $actualIds = array_merge(collect($firstPage->json('data'))->pluck('id')->all(), collect($secondPage->json('data'))->pluck('id')->all(), collect($thirdPage->json('data'))->pluck('id')->all());
+        $expectedIds = array_merge($this->doctorRecords->pluck('record_id')->all(), $this->patientRecords->pluck('record_id')->all());
+        $this->assertEqualsCanonicalizing($expectedIds, $actualIds);
+
+        $this->assertDatabaseCount(self::TABLE, $totalCount);
+    }
     // Sad Paths
     // Patient
     public function test_patient_cannot_retrieve_his_records_recordid_missing(): void
@@ -334,5 +407,21 @@ class MedicalRecordControllerTest extends TestCase
     public function test_doctor_cannot_create_record_symptoms_invalid(): void
     {
         $this->assertValidationFailed('symptoms.invalid', 'symptoms');
+    }
+
+    public function test_doctor_cannot_update_unowned_record(): void
+    {
+        Sanctum::actingAs($this->createAnotherDoctor(), self::ABILITY_DOCTOR, self::GUARD);
+
+        $response = $this->patchJson(self::URL_DOCTOR_RECORD . $this->doctorRecords->first()->record_id);
+        $response->assertStatus(403);
+    }
+
+    public function test_doctor_cannot_delete_unowned_record(): void
+    {
+        Sanctum::actingAs($this->createAnotherDoctor(), self::ABILITY_DOCTOR, self::GUARD);
+
+        $response = $this->deleteJson(self::URL_DOCTOR_RECORD . $this->doctorRecords->first()->record_id);
+        $response->assertStatus(403);
     }
 }
