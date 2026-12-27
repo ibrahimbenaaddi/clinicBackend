@@ -132,6 +132,7 @@ class PrescriptionController extends Controller
     public function update(UpdatePrescriptionRequest $request, int $prescriptionId): JsonResponse
     {
         try {
+            $this->authorize('update', [Prescription::class, $prescriptionId]);
             self::validatorId($prescriptionId, $this->primaryKey, $this->table);
             $credentials = $request->validated();
             if (! $prescription = $this->service->updatePrescription($credentials, $prescriptionId)) {
@@ -139,6 +140,9 @@ class PrescriptionController extends Controller
             }
             return self::updateSuccess(new PrescriptionResource($prescription));
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('update', 'PrescriptionController', $e);
             return self::failedUpdate();
         }
@@ -150,12 +154,16 @@ class PrescriptionController extends Controller
     public function destroy(int $prescriptionId): JsonResponse
     {
         try {
+            $this->authorize('update', [Prescription::class, $prescriptionId]);
             self::validatorId($prescriptionId, $this->primaryKey, $this->table);
             if (! $this->service->deletePrescription($prescriptionId)) {
                 return self::failedDelete();
             }
             return self::delete();
         } catch (Throwable $e) {
+            if ($e instanceof AuthorizationException) {
+                return self::unAuthorize();
+            }
             self::theLog('destroy', 'PrescriptionController', $e);
             return self::failedDelete();
         }
