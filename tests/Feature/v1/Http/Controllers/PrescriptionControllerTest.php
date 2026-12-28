@@ -3,7 +3,9 @@
 namespace Tests\Feature\v1\Http\Controllers;
 
 use App\Models\Doctor;
+use App\Models\Patient;
 use App\Models\Prescription;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -32,6 +34,8 @@ class PrescriptionControllerTest extends TestCase
 
     private Collection $doctorPrescriptions;
     private Doctor $doctor;
+    private Collection $patientPrescriptions;
+    private Patient $patient;
 
     protected function setUp(): void
     {
@@ -39,6 +43,8 @@ class PrescriptionControllerTest extends TestCase
 
         $this->doctor = Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
         $this->doctorPrescriptions = Prescription::factory()->forDoctor($this->doctor)->count(self::PRESCRIPTIONS_COUNT)->create();
+        $this->patient = Patient::factory()->forUser(self::ROLE_PATIENT)->create();
+        $this->patientPrescriptions = Prescription::factory()->forPatient($this->patient)->count(self::PRESCRIPTIONS_COUNT)->create();
     }
 
     private function assertPagination(TestResponse $firstPage, TestResponse $secondPage, Collection $prescriptions): void
@@ -74,12 +80,27 @@ class PrescriptionControllerTest extends TestCase
         return self::URL_DOCTOR . $doctorId . '/prescriptions';
     }
 
+    private function getUrlForPatient(mixed $patientId = ''): string
+    {
+        return self::URL_PATIENT . $patientId . '/prescriptions';
+    }
+
     private function createAnotherDoctor(): Doctor
     {
         return Doctor::factory()->forUser(self::ROLE_DOCTOR)->create();
     }
 
-    public function inputsFailedValidation(string $key): array
+    private function createAnotherPatient(): Patient
+    {
+        return Patient::factory()->forUser(self::ROLE_PATIENT)->create();
+    }
+
+    private function createAdmin(): User
+    {
+        return User::factory()->create(self::ROLE_ADMIN);
+    }
+
+    private function inputsFailedValidation(string $key): array
     {
         $invalidData = [
             'record_id.invalid' => ['record_id' => self::INVALID_ID],
@@ -184,6 +205,76 @@ class PrescriptionControllerTest extends TestCase
 
         $this->assertSoftDeleted($prescription);
     }
+    // Patient
+    public function test_patient_can_retrieve_his_prescriptions(): void
+    {
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+        $patientId = $this->patient->patient_id;
+
+        $firstPage = $this->getJson($this->getUrlForPatient($patientId) . '?page=1');
+        $secondPage = $this->getJson($this->getUrlForPatient($patientId) . '?page=2');
+        $this->assertPagination($firstPage, $secondPage, $this->patientPrescriptions);
+    }
+
+    public function test_patient_can_show_his_prescription(): void
+    {
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+        $prescription = $this->patientPrescriptions->first();
+
+        $response = $this->getJson(self::URL_PATIENT_PRESCRIPTION . $prescription->prescription_id);
+        $response->assertStatus(200);
+        $response->assertJsonFragment([
+            'id' => $prescription->prescription_id,
+            'medication_name' => $prescription->medication_name,
+            'instructions' => $prescription->instructions,
+        ]);
+
+        $prescription = $response->json('data');
+        $this->assertDatabaseHas(self::TABLE, [
+            'prescription_id' => $prescription['id'],
+            'medication_name' => $prescription['medication_name'],
+            'instructions' => $prescription['instructions'],
+        ]);
+    }
+    // Admin
+    public function test_admin_can_retrieve_all_prescriptions(): void
+    {
+        Sanctum::actingAs($this->createAdmin(), self::ABILITY_ADMIN, self::GUARD);
+        $perPage = 10;
+        $pages = 3;
+        $totalCount = self::PRESCRIPTIONS_COUNT * 2;
+
+        $firstPage = $this->getJson(self::URL_ADMIN . '?page=1');
+        $secondPage = $this->getJson(self::URL_ADMIN . '?page=2');
+        $thirdPage = $this->getJson(self::URL_ADMIN . '?page=3');
+
+        $firstPage->assertStatus(200)
+            ->assertJsonCount($perPage, 'data')
+            ->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', $totalCount);
+
+        $secondPage->assertStatus(200)
+            ->assertJsonCount($perPage, 'data')
+            ->assertJsonPath('pagination.current_page', 2)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', $totalCount);
+
+        $thirdPage->assertStatus(200)
+            ->assertJsonCount($perPage, 'data')
+            ->assertJsonPath('pagination.current_page', 3)
+            ->assertJsonPath('pagination.per_page', $perPage)
+            ->assertJsonPath('pagination.last_page', $pages)
+            ->assertJsonPath('pagination.total', $totalCount);
+
+        $actualIds = array_merge(collect($firstPage->json('data'))->pluck('id')->all(), collect($secondPage->json('data'))->pluck('id')->all(), collect($thirdPage->json('data'))->pluck('id')->all());
+        $expectedIds = array_merge($this->doctorPrescriptions->pluck('prescription_id')->all(), $this->patientPrescriptions->pluck('prescription_id')->all());
+        $this->assertEqualsCanonicalizing($expectedIds, $actualIds);
+
+        $this->assertDatabaseCount(self::TABLE, $totalCount);
+    }
     // Sad paths
     // Doctor
     public function test_doctor_cannot_retrieve_his_prescriptions_doctorid_missing(): void
@@ -275,6 +366,55 @@ class PrescriptionControllerTest extends TestCase
         Sanctum::actingAs($this->createAnotherDoctor(), self::ABILITY_DOCTOR, self::GUARD);
 
         $response = $this->deleteJson(self::URL_DOCTOR_PRESCRIPTION . $this->doctorPrescriptions->first()->prescription_id);
+        $response->assertStatus(403);
+    }
+    // Patient
+    public function test_patient_cannot_retrieve_his_prescriptions_patientid_missing(): void
+    {
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+
+        $response = $this->getJson($this->getUrlForPatient());
+        $response->assertStatus(404);
+    }
+
+    public function test_patient_cannot_retrieve_his_prescriptions_patientid_invalid(): void
+    {
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+
+        $response = $this->getJson($this->getUrlForPatient(self::INVALID_ID));
+        $response->assertStatus(404);
+    }
+
+    public function test_patient_cannot_retrieve_unowned_prescriptions(): void
+    {
+        Sanctum::actingAs($this->createAnotherPatient(), self::ABILITY_PATIENT, self::GUARD);
+
+        $response = $this->getJson($this->getUrlForPatient($this->patient->patient_id));
+        $response->assertStatus(403);
+    }
+
+    public function test_patient_cannot_show_his_prescription_prescriptionid_missing(): void
+    {
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+
+        $response = $this->getJson(self::URL_PATIENT_PRESCRIPTION);
+        $response->assertStatus(404);
+    }
+
+    public function test_patient_cannot_show_his_prescription_prescriptionid_invalid(): void
+    {
+        Sanctum::actingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+
+        $response = $this->getJson(self::URL_PATIENT_PRESCRIPTION . self::INVALID_ID);
+        $response->assertStatus(404);
+    }
+
+    public function test_patient_cannot_show_unowned_prescription(): void
+    {
+        Sanctum::actingAs($this->createAnotherPatient(), self::ABILITY_PATIENT, self::GUARD);
+        $prescriptionId = $this->patientPrescriptions->first()->prescription_id;
+
+        $response = $this->getJson(self::URL_PATIENT_PRESCRIPTION . $prescriptionId);
         $response->assertStatus(403);
     }
 }

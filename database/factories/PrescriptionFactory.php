@@ -20,11 +20,14 @@ class PrescriptionFactory extends Factory
      */
     public function definition(): array
     {
+        $date = $this->faker->dateTimeBetween('2027-04-01', '2027-10-01')->format('Y-m-d H:i:s');
         $record_id = MedicalRecord::factory()->create()->record_id;
         return [
             'record_id' => $record_id,
             'medication_name' => $this->faker->text(255),
             'instructions' =>  $this->faker->text(255),
+            'created_at' => $date, // to avoid conflict in latest() in test
+            'updated_at' => $date,
         ];
     }
 
