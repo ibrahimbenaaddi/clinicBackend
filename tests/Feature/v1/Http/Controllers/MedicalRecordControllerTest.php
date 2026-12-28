@@ -8,6 +8,7 @@ use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -107,7 +108,7 @@ class MedicalRecordControllerTest extends TestCase
             'appointment_id.nonExists' => ['appointment_id' => 9999],
             'appointment_id.unique' => ['appointment_id' => $this->patientRecords->first()->appointment_id],
             'diagnosis_code.invalid' => ['diagnosis_code' => 123456789],
-            'diagnosis_code.max' => ['diagnosis_code' => 51],
+            'diagnosis_code.max' => ['diagnosis_code' =>  Str::random(51)],
             'clinical_notes.invalid' => ['clinical_notes' => 123456789],
             'symptoms.invalid' => ['symptoms' => 123456789],
         ];

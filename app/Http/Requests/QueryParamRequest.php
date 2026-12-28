@@ -32,7 +32,7 @@ class QueryParamRequest extends FormRequest
             'payment_method'  => 'sometimes|string|max:50',
             'max_amount'      => 'sometimes|numeric|min:0',
             'min_amount'      => 'sometimes|numeric|min:0',
-            'diagnosis_code'  => 'sometimes|string|max:20',
+            'diagnosis_code'  => 'sometimes|string|max:50',
             'page'            => 'sometimes|integer|min:1',
         ];
     }

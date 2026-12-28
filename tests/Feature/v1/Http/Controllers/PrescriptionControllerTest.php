@@ -8,6 +8,7 @@ use App\Models\Prescription;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -107,9 +108,9 @@ class PrescriptionControllerTest extends TestCase
             'record_id.nonExists' => ['record_id' => 9999],
             'record_id.unique' => ['record_id' => $this->doctorPrescriptions->first()->appointment_id],
             'medication_name.invalid' => ['medication_name' => 123456789],
-            'medication_name.max' => ['medication_name' => 251],
+            'medication_name.max' => ['medication_name' =>  Str::random(256)],
             'instructions.invalid' => ['instructions' => 123456789],
-            'instructions.max' => ['instructions' => 251],
+            'instructions.max' => ['instructions' => Str::random(256)],
         ];
         return $invalidData[$key];
     }
