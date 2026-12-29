@@ -180,6 +180,16 @@ http://localhost:8000
 
 ```
 
+### 7. Testing Your Application
+
+1. First, create a separate database for testing.
+2. Next, update the `phpunit.xml` file to use the testing database you created.
+3. Run your tests using the following command:
+
+   ```bash
+   php artisan test
+   ```
+
 ## License
 
 This project is licensed under the MIT License.
