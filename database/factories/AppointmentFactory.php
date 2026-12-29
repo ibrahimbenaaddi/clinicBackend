@@ -23,7 +23,7 @@ class AppointmentFactory extends Factory
         $slot = AppointmentSlot::factory()->create();
         $patient_id = Patient::factory()->forUser(['role' => 'patient'])->create()->patient_id;
         $slot->update(['booked_count' => $slot->booked_count + 1]);
-        
+
         return [
             'patient_id' => $patient_id,
             'doctor_id' => $slot->doctor_id,
@@ -54,6 +54,17 @@ class AppointmentFactory extends Factory
     {
         return $this->state(fn() => [
             'patient_id' => $patient->patient_id,
+        ]);
+    }
+
+    public function sameSlot(): static
+    {
+        $slot = AppointmentSlot::factory()->create();
+        $slot->update(['booked_count' => $slot->booked_count + 1]);
+        return $this->state(fn() => [
+            'doctor_id' => $slot->doctor_id,
+            'slot_id' => $slot->slot_id,
+            'appointment_date' => $slot->end_date,
         ]);
     }
 }

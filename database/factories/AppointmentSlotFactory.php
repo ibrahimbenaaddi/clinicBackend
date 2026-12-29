@@ -37,8 +37,42 @@ class AppointmentSlotFactory extends Factory
      */
     public function forDoctor(Doctor $doctor): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn() => [
             'doctor_id' => $doctor->doctor_id,
         ]);
     }
+
+    public function fullSlot(): static
+    {
+        $start = Carbon::instance($this->faker->dateTimeBetween('now', '+2 months'));
+        $end = (clone $start)->addDays($this->faker->numberBetween(0, 7));
+        $days = (int) $start->diffInDays($end) + 1;
+        $maxPatients = 40 * $days;
+        return $this->state(fn() => [
+            'status' => 'full',
+            'booked_count' => $maxPatients,
+            'max_patients' => $maxPatients,
+        ]);
+    }
+
+    public function blockedSlot(): static
+    {
+        return $this->state(fn() => [
+            'status' => 'blocked',
+        ]);
+    }
+
+    public function expiredSlot(): static
+    {
+        $start = Carbon::instance($this->faker->dateTimeBetween('2025-01-01', '2025-12-01'));
+        $end = (clone $start)->addDays($this->faker->numberBetween(0, 7));
+        $days = (int) $start->diffInDays($end) + 1;
+        $maxPatients = 40 * $days;
+        return $this->state(fn() => [
+            'start_date'   => $start->toDateString(),
+            'end_date'     => $end->toDateString(),
+            'max_patients' => $maxPatients,
+        ]);
+    }
+
 }

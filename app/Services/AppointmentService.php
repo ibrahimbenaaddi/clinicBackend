@@ -209,6 +209,7 @@ class AppointmentService
             $appointment = Appointment::with('appointmentSlot')->where('patient_id', $patientId)->findOrFail($appointmentId);
 
             if ($appointment->status === 'cancelled') {
+                DB::rollBack();
                 return false;
             }
 

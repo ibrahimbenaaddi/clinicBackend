@@ -3,6 +3,7 @@
 namespace Tests\Feature\v1\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\AppointmentSlot;
 use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\User;
@@ -436,6 +437,43 @@ class AppointmentControllerTest extends TestCase
         $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['appointment_date' => 'not a valid date']));
         $response->assertStatus(422);
         $response->assertJsonValidationErrorFor('appointment_date');
+    }
+
+    public function test_patient_cannot_create_appointment_on_full_slot(): void
+    {
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+        $slot = AppointmentSlot::factory()->fullSlot()->create();
+
+        $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['doctor_id' => $slot->doctor_id, 'slot_id' => $slot->slot_id, 'appointment_date' => $slot->end_date->format('Y-m-d')]));
+        $response->assertStatus(500);
+    }
+
+    public function test_patient_cannot_create_appointment_on_blocked_slot(): void
+    {
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+        $slot = AppointmentSlot::factory()->blockedSlot()->create();
+
+        $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['doctor_id' => $slot->doctor_id, 'slot_id' => $slot->slot_id, 'appointment_date' => $slot->end_date->format('Y-m-d')]));
+        $response->assertStatus(500);
+    }
+
+    public function test_patient_cannot_create_appointment_on_expired_slot(): void
+    {
+        // the expired slot is not gonna pass validation rule bc or rules of appointment_date
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+        $slot = AppointmentSlot::factory()->expiredSlot()->create();
+
+        $response = $this->postJson(self::URL_APPOINTMENT, $this->appointmentPayload(['doctor_id' => $slot->doctor_id, 'slot_id' => $slot->slot_id, 'appointment_date' => $slot->end_date->format('Y-m-d')]));
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrorFor('appointment_date');
+    }
+
+    public function test_patient_41_cannot_create_appointment(): void
+    {
+        Sanctum::ActingAs($this->patient, self::ABILITY_PATIENT, self::GUARD);
+        $appointmentData = Arr::except(Appointment::factory()->sameSlot()->count(40)->create()->first()->toArray(), ['start_time', 'end_time']);
+        $response = $this->postJson(self::URL_APPOINTMENT, array_merge($appointmentData, ['patient_id' => $this->patient->patient_id]));
+        $response->assertStatus(500);
     }
 
     public function test_patient_cannot_cancel_his_appointment_appointmentid_missing(): void
